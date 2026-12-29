@@ -67,14 +67,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           apt-get update -qq && apt-get install -y -qq gh curl >/dev/null 2>&1 || true
           if command -v gh >/dev/null 2>&1; then
-            if ! gh release view v4.0.0 >/dev/null 2>&1; then
-              gh release create v4.0.0 \
+            if ! gh release view v4.0.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create v4.0.0 -R "$GITHUB_REPOSITORY" \
                 --title "طور سيناء 4D (محرك Godot 4) — v4.0.0" \
                 --notes "أول نسخة APK مبنية رسمياً بمحرك الألعاب الحقيقي **Godot 4.3 (Vulkan Mobile)** مع شيدرز PBR للبحر والرمال والنخيل ونظام حركة احترافي وحفظ تلقائي — قاعدة المشروع طويل المدى لمتجر Google Play!"
             fi
-            gh release upload v4.0.0 releases/TorSinai-Godot4-v4.0.0.apk --clobber
+            gh release upload v4.0.0 -R "$GITHUB_REPOSITORY" releases/TorSinai-Godot4-v4.0.0.apk --clobber
           fi
 
       - name: Upload APK as GitHub Actions Artifact

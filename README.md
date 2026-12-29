@@ -6,7 +6,7 @@
 
 ## 📥 تحميل تطبيق الأندرويد (APK)
 
-**[اضغط هنا لتحميل TorSinai-Jahiliyyah.apk (الإصدار v1.0.0)](https://github.com/solh20-bit/tor-sinai-jahiliyyah/releases/download/v1.0.0/TorSinai-Jahiliyyah.apk)**
+**[اضغط هنا لتحميل TorSinai-Jahiliyyah.apk (الإصدار v1.0.0)](https://github.com/solh20-bit/tor-sinai-jahiliyyah/raw/main/releases/TorSinai-Jahiliyyah.apk)**
 
 - **الحجم:** ~330 KB فقط
 - **العمل:** 100% أوفلاين بدون إنترنت وبدون أي صلاحيات

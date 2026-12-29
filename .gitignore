@@ -2,4 +2,5 @@ build/
 *.keystore
 *.jks
 *.apk
+!releases/TorSinai-Jahiliyyah.apk
 .DS_Store

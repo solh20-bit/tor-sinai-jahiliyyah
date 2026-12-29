@@ -20,16 +20,42 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare output directory and debug keystore
+      - name: Link Godot export templates and configure Android SDK/Keystore
         run: |
-          mkdir -p releases
-          if [ ! -f "$HOME/.android/debug.keystore" ]; then
-            mkdir -p "$HOME/.android"
-            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+          mkdir -p releases "$HOME/.local/share" "$HOME/.config/godot" "$HOME/.android"
+
+          # Symlink pre-installed Godot export templates from /root into GitHub's $HOME (/github/home)
+          if [ -d /root/.local/share/godot/export_templates ] && [ ! -e "$HOME/.local/share/godot" ]; then
+            ln -s /root/.local/share/godot "$HOME/.local/share/godot"
+          fi
+
+          # Generate debug keystore
+          KEYSTORE="$HOME/.android/debug.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v -keystore "$KEYSTORE" \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=TorSinai,C=EG"
           fi
+
+          # Detect Java & Android SDK paths inside godot-ci:4.3 container
+          JAVA_PATH="${JAVA_HOME:-$(dirname $(dirname $(readlink -f $(which java))))}"
+          SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
+          echo "JAVA_PATH=$JAVA_PATH"
+          echo "SDK_PATH=$SDK_PATH"
+          ls -la "$HOME/.local/share/godot/export_templates/" || true
+
+          # Write Godot 4.3 editor settings pointing to Java, Android SDK, and debug keystore
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_PATH"
+          export/android/android_sdk_path = "$SDK_PATH"
+          export/android/debug_keystore = "$KEYSTORE"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
 
       - name: Export Godot 4 Android APK (debug-signed for testing)
         run: |

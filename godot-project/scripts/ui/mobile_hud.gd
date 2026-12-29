@@ -234,11 +234,23 @@ func _draw_interactive_map() -> void:
 		map_canvas.draw_circle(to_uv.call(player.global_position.x, player.global_position.z), 6.5, Color(1, 1, 1))
 
 func _on_map_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
-		var u := event.position / map_canvas.size
-		var wx := -GameManager.WORLD_HALF_X + u.x * (GameManager.WORLD_HALF_X * 2.0)
-		var wz := -GameManager.WORLD_HALF_Z + u.y * (GameManager.WORLD_HALF_Z * 2.0)
-		GameManager.set_waypoint(Vector3(wx, 0, wz))
+	var tapped: bool = false
+	var tap_pos: Vector2 = Vector2.ZERO
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed:
+			tapped = true
+			tap_pos = mb.position
+	elif event is InputEventScreenTouch:
+		var st: InputEventScreenTouch = event as InputEventScreenTouch
+		if st.pressed:
+			tapped = true
+			tap_pos = st.position
+	if tapped and map_canvas.size.x > 0.0 and map_canvas.size.y > 0.0:
+		var u: Vector2 = tap_pos / map_canvas.size
+		var wx: float = -GameManager.WORLD_HALF_X + u.x * (GameManager.WORLD_HALF_X * 2.0)
+		var wz: float = -GameManager.WORLD_HALF_Z + u.y * (GameManager.WORLD_HALF_Z * 2.0)
+		GameManager.set_waypoint(Vector3(wx, 0.0, wz))
 		map_canvas.queue_redraw()
 
 func _build_settings_panel() -> void:

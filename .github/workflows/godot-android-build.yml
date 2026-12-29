@@ -23,13 +23,9 @@ jobs:
       - name: Link Godot export templates and configure Android SDK/Keystore
         run: |
           mkdir -p releases "$HOME/.local/share" "$HOME/.config/godot" "$HOME/.android"
-
-          # Symlink pre-installed Godot export templates from /root into GitHub's $HOME (/github/home)
           if [ -d /root/.local/share/godot/export_templates ] && [ ! -e "$HOME/.local/share/godot" ]; then
             ln -s /root/.local/share/godot "$HOME/.local/share/godot"
           fi
-
-          # Generate debug keystore
           KEYSTORE="$HOME/.android/debug.keystore"
           if [ ! -f "$KEYSTORE" ]; then
             keytool -genkeypair -v -keystore "$KEYSTORE" \
@@ -37,15 +33,8 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=TorSinai,C=EG"
           fi
-
-          # Detect Java & Android SDK paths inside godot-ci:4.3 container
           JAVA_PATH="${JAVA_HOME:-$(dirname $(dirname $(readlink -f $(which java))))}"
           SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
-          echo "JAVA_PATH=$JAVA_PATH"
-          echo "SDK_PATH=$SDK_PATH"
-          ls -la "$HOME/.local/share/godot/export_templates/" || true
-
-          # Write Godot 4.3 editor settings pointing to Java, Android SDK, and debug keystore
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
 
@@ -57,29 +46,34 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Export Godot 4 Android APK (debug-signed for testing)
+      - name: Import PBR textures, HDRI, GLB models & Cairo font
         run: |
           cd godot-project
-          godot --headless --export-debug "Android" ../releases/TorSinai-Godot4-v4.0.0.apk
-          ls -lh ../releases/TorSinai-Godot4-v4.0.0.apk
+          godot --headless --editor --quit || true
 
-      - name: Publish v4.0.0 Godot 4 APK to GitHub Releases
+      - name: Export Godot 4.1 Android APK
+        run: |
+          cd godot-project
+          godot --headless --export-debug "Android" ../releases/TorSinai-Godot4-v4.1.0.apk
+          ls -lh ../releases/TorSinai-Godot4-v4.1.0.apk
+
+      - name: Publish v4.1.0 Godot 4 APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           apt-get update -qq && apt-get install -y -qq gh curl >/dev/null 2>&1 || true
           if command -v gh >/dev/null 2>&1; then
-            if ! gh release view v4.0.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release create v4.0.0 -R "$GITHUB_REPOSITORY" \
-                --title "طور سيناء 4D (محرك Godot 4) — v4.0.0" \
-                --notes "أول نسخة APK مبنية رسمياً بمحرك الألعاب الحقيقي **Godot 4.3 (Vulkan Mobile)** مع شيدرز PBR للبحر والرمال والنخيل ونظام حركة احترافي وحفظ تلقائي — قاعدة المشروع طويل المدى لمتجر Google Play!"
+            if ! gh release view v4.1.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create v4.1.0 -R "$GITHUB_REPOSITORY" \
+                --title "طور سيناء 4D (PBR + HDRI + UI عربي) — v4.1.0" \
+                --notes "ترقية رسومية ضخمة بمحرك **Godot 4.3**: خامات PBR حقيقية 1K من Poly Haven (رمال، طوب طيني، حجر سيناء، خشب الرصيف)، سماء غروب HDRI فوتوغرافية، حصان 3D متحرك (horse.glb)، خط عربي Cairo، واجهة ذهبية مخصصة، شاشة بداية فنية، وخريطة تفاعلية مرسومة!"
             fi
-            gh release upload v4.0.0 -R "$GITHUB_REPOSITORY" releases/TorSinai-Godot4-v4.0.0.apk --clobber
+            gh release upload v4.1.0 -R "$GITHUB_REPOSITORY" releases/TorSinai-Godot4-v4.1.0.apk --clobber
           fi
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TorSinai-Godot4-v4.0.0-apk
-          path: releases/TorSinai-Godot4-v4.0.0.apk
+          name: TorSinai-Godot4-v4.1.0-apk
+          path: releases/TorSinai-Godot4-v4.1.0.apk

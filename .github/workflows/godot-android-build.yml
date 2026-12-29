@@ -46,34 +46,50 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import PBR textures, HDRI, GLB models & Cairo font
+      - name: Import all PBR textures, 2K HDRI, GLTF props, audio & Cairo font
         run: |
           cd godot-project
-          godot --headless --editor --quit || true
+          godot --headless --editor --quit 2>&1 | tee /tmp/godot_import.log
+          echo "=== CHECKING FOR GDSCRIPT / LOAD ERRORS ==="
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/godot_import.log; then
+            echo "FATAL: GDScript error detected! Failing build so a broken APK is never published."
+            exit 1
+          fi
+          echo "ZERO GDSCRIPT ERRORS VERIFIED!"
 
-      - name: Export Godot 4.1 Android APK
+      - name: Verify scene compiles cleanly in headless runtime
         run: |
           cd godot-project
-          godot --headless --export-debug "Android" ../releases/TorSinai-Godot4-v4.1.0.apk
-          ls -lh ../releases/TorSinai-Godot4-v4.1.0.apk
+          godot --headless --quit-after 3 2>&1 | tee /tmp/godot_run.log || true
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/godot_run.log; then
+            echo "FATAL: Runtime GDScript error detected!"
+            exit 1
+          fi
+          echo "HEADLESS SCENE BOOT VERIFIED!"
 
-      - name: Publish v4.1.0 Godot 4 APK to GitHub Releases
+      - name: Export Godot 4.2 Android APK
+        run: |
+          cd godot-project
+          godot --headless --export-debug "Android" ../releases/TorSinai-Godot4-v4.2.0.apk
+          ls -lh ../releases/TorSinai-Godot4-v4.2.0.apk
+
+      - name: Publish v4.2.0 Godot 4 APK to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           apt-get update -qq && apt-get install -y -qq gh curl >/dev/null 2>&1 || true
           if command -v gh >/dev/null 2>&1; then
-            if ! gh release view v4.1.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release create v4.1.0 -R "$GITHUB_REPOSITORY" \
-                --title "طور سيناء 4D (PBR + HDRI + UI عربي) — v4.1.0" \
-                --notes "ترقية رسومية ضخمة بمحرك **Godot 4.3**: خامات PBR حقيقية 1K من Poly Haven (رمال، طوب طيني، حجر سيناء، خشب الرصيف)، سماء غروب HDRI فوتوغرافية، حصان 3D متحرك (horse.glb)، خط عربي Cairo، واجهة ذهبية مخصصة، شاشة بداية فنية، وخريطة تفاعلية مرسومة!"
+            if ! gh release view v4.2.0 -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              gh release create v4.2.0 -R "$GITHUB_REPOSITORY" \
+                --title "طور سيناء 4D (موديلات GLTF + HDRI 2K + صوتيات) — v4.2.0" \
+                --notes "إصلاح كامل لخطأ الشاشة البرتقالية (تم التحقق من **0 أخطاء GDScript** وتشغيل المشهد في السحابة قبل التصدير!) + **5 موديلات 3D فوتوغرافية حقيقية (CC0 GLTF)** من Poly Haven (فوانيس نحاسية، براميل، صناديق، جرار فخارية، صخور سيناء) + **سماء HDRI 2K** + **أصوات بحر وريح وسيوف وقوس وعود حجازي**!"
             fi
-            gh release upload v4.1.0 -R "$GITHUB_REPOSITORY" releases/TorSinai-Godot4-v4.1.0.apk --clobber
+            gh release upload v4.2.0 -R "$GITHUB_REPOSITORY" releases/TorSinai-Godot4-v4.2.0.apk --clobber
           fi
 
       - name: Upload APK as GitHub Actions Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: TorSinai-Godot4-v4.1.0-apk
-          path: releases/TorSinai-Godot4-v4.1.0.apk
+          name: TorSinai-Godot4-v4.2.0-apk
+          path: releases/TorSinai-Godot4-v4.2.0.apk

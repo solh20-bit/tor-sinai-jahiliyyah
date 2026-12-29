@@ -3,185 +3,246 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-  <title>طور سيناء 3D: فجر الجاهلية</title>
+  <title>طور سيناء 3D: فجر الجاهلية v3.0</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-      background: #1a110a; color: #fdf4e3;
+      background: #140c06; color: #fdf4e3;
       font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
       touch-action: none;
     }
     #glCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
     .hidden { display: none !important; }
     .hud-panel {
-      background: rgba(20, 12, 7, 0.72);
-      border: 1px solid rgba(240, 188, 100, 0.42);
+      background: rgba(18, 11, 6, 0.72);
+      border: 1px solid rgba(242, 192, 102, 0.44);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 6px 22px rgba(0,0,0,0.42);
+      box-shadow: 0 6px 22px rgba(0,0,0,0.45);
     }
-    /* HUD Layout */
+    #camDragZone {
+      position: fixed; right: 0; top: 60px; bottom: 0; width: 58%;
+      pointer-events: auto; touch-action: none; z-index: 2;
+    }
+    /* HUD */
     #hud {
-      position: fixed; inset: 0; pointer-events: none;
+      position: fixed; inset: 0; pointer-events: none; z-index: 10;
       display: flex; flex-direction: column; justify-content: space-between;
       padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     }
     .row-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; width: 100%; }
-    .stats-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+    .stats-col { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
     .stats-bar {
-      display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
-      border-radius: 16px; padding: 7px 12px; pointer-events: auto;
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      border-radius: 14px; padding: 6px 11px; pointer-events: auto;
     }
-    .meter-wrap { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; }
-    .meter-bg { width: 78px; height: 9px; border-radius: 99px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.18); overflow: hidden; }
+    .meter-wrap { display: flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; }
+    .meter-bg { width: 70px; height: 8px; border-radius: 99px; background: rgba(0,0,0,0.58); border: 1px solid rgba(255,255,255,0.2); overflow: hidden; }
     .meter-fill { height: 100%; border-radius: 99px; transition: width 0.12s ease; }
-    .wanted-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .wanted-box { display: inline-flex; align-items: center; gap: 4px; border-radius: 12px; padding: 4px 9px; font-size: 12px; font-weight: 700; color: #fde68a; }
+    .wanted-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+    .wanted-box { display: inline-flex; align-items: center; gap: 3px; border-radius: 11px; padding: 3px 8px; font-size: 11px; font-weight: 800; color: #fde68a; }
     .pip {
-      width: 20px; height: 20px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center;
-      font-size: 11px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); opacity: 0.35; transition: all 0.2s ease;
+      width: 18px; height: 18px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 10px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); opacity: 0.35; transition: all 0.2s ease;
     }
-    .pip.active { opacity: 1; background: linear-gradient(135deg,#f59e0b,#dc2626); border-color: #fde68a; box-shadow: 0 0 10px rgba(239,68,68,0.8); transform: scale(1.1); }
+    .pip.active { opacity: 1; background: linear-gradient(135deg,#f59e0b,#dc2626); border-color: #fde68a; box-shadow: 0 0 10px rgba(239,68,68,0.85); transform: scale(1.1); }
     .pip.evading { animation: blink 0.55s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
-    .mount-badge { border-radius: 12px; padding: 4px 10px; font-size: 12px; font-weight: 700; color: #a5f3fc; }
+    .chip-badge { border-radius: 11px; padding: 3px 8px; font-size: 11px; font-weight: 800; color: #a5f3fc; }
+    .chip-badge.gold { color: #fde047; }
 
-    .right-top { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-    .top-btns { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
+    .right-top { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+    .top-btns { display: flex; align-items: center; gap: 5px; pointer-events: auto; }
     .icon-btn {
-      width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
-      font-size: 17px; color: #fde68a; cursor: pointer; background: rgba(20,12,7,0.74); border: 1px solid rgba(240,188,100,0.42);
+      width: 40px; height: 40px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 16px; color: #fde68a; cursor: pointer;
+      background: rgba(18,11,6,0.78); border: 1px solid rgba(242,192,102,0.44);
     }
-    .icon-btn:active { transform: scale(0.91); }
-    .minimap-wrap {
-      width: 102px; height: 102px; border-radius: 999px; padding: 3px; position: relative; pointer-events: auto;
+    .icon-btn:active { transform: scale(0.9); }
+    .minimap-btn {
+      width: 96px; height: 96px; border-radius: 999px; padding: 3px; position: relative; pointer-events: auto;
+      cursor: pointer; border: 2px solid rgba(251,191,36,0.68); background: rgba(14,10,6,0.82);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.5); display: block;
     }
-    #minimapCanvas { width: 100%; height: 100%; border-radius: 999px; display: block; }
+    .minimap-btn:active { transform: scale(0.95); }
+    #minimapCanvas { width: 100%; height: 100%; border-radius: 999px; display: block; pointer-events: none; }
     #zoneTag {
-      position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
-      background: rgba(58, 25, 6, 0.94); border: 1px solid rgba(251,191,36,0.55);
-      border-radius: 99px; padding: 1px 8px; font-size: 10px; font-weight: 700; color: #fde68a; white-space: nowrap;
+      position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
+      background: rgba(58, 25, 6, 0.96); border: 1px solid rgba(251,191,36,0.6);
+      border-radius: 99px; padding: 1px 7px; font-size: 10px; font-weight: 800; color: #fde68a; white-space: nowrap; pointer-events: none;
     }
+    #mapHintTag {
+      position: absolute; top: -6px; left: 50%; transform: translateX(-50%);
+      background: rgba(14, 116, 144, 0.92); border: 1px solid rgba(103,232,249,0.7);
+      border-radius: 99px; padding: 0 6px; font-size: 9px; font-weight: 800; color: #e0f2fe; white-space: nowrap; pointer-events: none;
+    }
+
+    /* Aim Reticle */
+    #reticle {
+      position: fixed; left: 50%; top: 44%; transform: translate(-50%, -50%);
+      width: 22px; height: 22px; pointer-events: none; z-index: 6; opacity: 0.55;
+    }
+    #reticle::before, #reticle::after {
+      content: ""; position: absolute; background: rgba(254, 240, 138, 0.9);
+      box-shadow: 0 0 6px rgba(0,0,0,0.8);
+    }
+    #reticle::before { left: 10px; top: 3px; width: 2px; height: 16px; }
+    #reticle::after { top: 10px; left: 3px; height: 2px; width: 16px; }
 
     /* Toast */
     #toast {
       position: fixed; top: max(54px, calc(env(safe-area-inset-top) + 46px)); left: 50%; transform: translateX(-50%);
-      border-radius: 14px; padding: 5px 14px;
-      font-size: 12px; font-weight: 800; color: #fef3c7; text-align: center; max-width: 72%;
-      pointer-events: none; z-index: 15;
+      border-radius: 14px; padding: 5px 14px; font-size: 12px; font-weight: 800; color: #fef3c7;
+      text-align: center; max-width: 72%; pointer-events: none; z-index: 15;
     }
 
-    /* Bottom controls (always LTR: left thumb joystick, right thumb actions — classic mobile GTA muscle memory!) */
+    /* Bottom controls — ALWAYS LTR: left thumb joystick, right thumb full actions! */
     .row-bottom { direction: ltr; display: flex; align-items: flex-end; justify-content: space-between; width: 100%; gap: 8px; }
     #joyZone {
-      width: 118px; height: 118px; border-radius: 999px; position: relative; pointer-events: auto;
-      background: rgba(24,15,9,0.42); border: 2px solid rgba(240,193,116,0.48);
+      width: 112px; height: 112px; border-radius: 999px; position: relative; pointer-events: auto;
+      background: rgba(20,12,7,0.44); border: 2px solid rgba(242,192,102,0.52);
       box-shadow: inset 0 0 22px rgba(0,0,0,0.4); touch-action: none;
     }
     #joyKnob {
-      position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
+      position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px;
       border-radius: 999px; pointer-events: none;
       background: radial-gradient(circle at 35% 30%, #fde68a, #b45309);
       border: 2px solid #fff7e6; box-shadow: 0 4px 14px rgba(0,0,0,0.55);
     }
     #missionBox {
-      border-radius: 14px; padding: 6px 12px; text-align: center; max-width: 240px; margin-bottom: 4px;
+      direction: rtl; border-radius: 14px; padding: 5px 12px; text-align: center; max-width: 230px; margin-bottom: 4px; pointer-events: auto; cursor: pointer;
     }
     #missionTitle { font-size: 12px; font-weight: 800; color: #fcd34d; }
-    #missionDesc { font-size: 11px; color: #fef3c7; margin-top: 2px; }
-    #missionTimer { font-size: 12px; font-weight: 800; color: #67e8f9; font-family: monospace; margin-top: 2px; }
+    #missionDesc { font-size: 11px; color: #fef3c7; margin-top: 1px; }
+    #missionTimer { font-size: 11px; font-weight: 800; color: #67e8f9; font-family: monospace; margin-top: 1px; }
 
-    .actions-col { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: auto; }
-    .actions-row { display: flex; align-items: center; gap: 9px; }
+    /* Right-side full action cluster */
+    .actions-grid { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; pointer-events: auto; }
+    .actions-row { display: flex; align-items: center; gap: 7px; }
     .act-btn {
-      min-width: 54px; min-height: 54px; border-radius: 999px; border: 2px solid rgba(240,188,100,0.72);
-      background: rgba(28,18,10,0.78); color: #fff6e5;
+      min-width: 48px; min-height: 48px; border-radius: 999px; border: 2px solid rgba(242,192,102,0.72);
+      background: rgba(24,15,8,0.8); color: #fff6e5; padding: 0 4px;
       display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 11px; font-weight: 800; line-height: 1.05; cursor: pointer;
+      font-size: 10px; font-weight: 800; line-height: 1.05; cursor: pointer;
       box-shadow: 0 4px 14px rgba(0,0,0,0.45); touch-action: none;
     }
-    .act-btn .ico { font-size: 18px; line-height: 1; margin-bottom: 1px; }
-    .act-btn:active, .act-btn.pressed { transform: scale(0.9); background: rgba(217,119,6,0.92); border-color: #fff; }
+    .act-btn .ico { font-size: 16px; line-height: 1; margin-bottom: 1px; }
+    .act-btn:active, .act-btn.pressed { transform: scale(0.9); background: rgba(217,119,6,0.95); border-color: #fff; }
     .act-btn.primary {
-      min-width: 68px; min-height: 68px; font-size: 12px;
+      min-width: 64px; min-height: 64px; font-size: 11px;
       background: radial-gradient(circle at 35% 30%, #f59e0b, #9a3412);
       border-color: #fef08a;
     }
-    .act-btn.primary .ico { font-size: 22px; }
+    .act-btn.primary .ico { font-size: 21px; }
     .act-btn.highlight {
       border-color: #67e8f9;
       background: radial-gradient(circle at 35% 30%, #0891b2, #164e63);
-      animation: ringPulse 1.2s ease-in-out infinite;
+      animation: ringPulse 1.15s ease-in-out infinite;
     }
-    @keyframes ringPulse {
-      0%,100% { box-shadow: 0 0 0 0 rgba(103,232,249,0.6), 0 4px 14px rgba(0,0,0,0.45); }
-      50% { box-shadow: 0 0 0 9px rgba(103,232,249,0), 0 4px 14px rgba(0,0,0,0.45); }
+    .act-btn.shop-hl {
+      border-color: #4ade80;
+      background: radial-gradient(circle at 35% 30%, #15803d, #14532d);
+      animation: ringPulseG 1.15s ease-in-out infinite;
     }
-
-    /* Right side invisible touch drag region for 3D camera orbit */
-    #camDragZone {
-      position: fixed; right: 0; top: 90px; bottom: 130px; width: 52%; pointer-events: auto; touch-action: none; z-index: 2;
-    }
-    #hud { z-index: 10; }
+    @keyframes ringPulse { 0%,100%{box-shadow:0 0 0 0 rgba(103,232,249,0.65),0 4px 14px rgba(0,0,0,0.45)} 50%{box-shadow:0 0 0 8px rgba(103,232,249,0),0 4px 14px rgba(0,0,0,0.45)} }
+    @keyframes ringPulseG { 0%,100%{box-shadow:0 0 0 0 rgba(74,222,128,0.65),0 4px 14px rgba(0,0,0,0.45)} 50%{box-shadow:0 0 0 8px rgba(74,222,128,0),0 4px 14px rgba(0,0,0,0.45)} }
 
     /* Start / Splash Screen */
     #startOverlay {
-      position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: linear-gradient(180deg, rgba(18,10,5,0.45), rgba(12,7,3,0.78)), url('splash.jpg') center/cover no-repeat #1a110a;
+      position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px;
+      background: linear-gradient(180deg, rgba(16,9,4,0.38), rgba(10,6,3,0.82)), url('splash.jpg') center/cover no-repeat #1a110a;
     }
     .start-card {
-      max-width: 440px; width: 100%; border-radius: 26px; padding: 22px 24px; text-align: center;
-      border: 2px solid rgba(251,191,36,0.65);
+      max-width: 470px; width: 100%; border-radius: 26px; padding: 20px 22px; text-align: center;
+      border: 2px solid rgba(251,191,36,0.68);
     }
     .badge-3d {
-      display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px;
-      background: rgba(245,158,11,0.25); border: 1px solid rgba(251,191,36,0.55);
-      color: #fde68a; font-size: 12px; font-weight: 800; margin-bottom: 8px;
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 99px;
+      background: rgba(245,158,11,0.28); border: 1px solid rgba(251,191,36,0.6);
+      color: #fde68a; font-size: 11px; font-weight: 800; margin-bottom: 6px;
     }
-    .start-card h1 { font-size: 30px; font-weight: 900; color: #fde68a; margin: 0 0 6px; text-shadow: 0 3px 16px rgba(0,0,0,0.8); }
-    .start-card p { font-size: 13px; color: #fef3c7; line-height: 1.55; margin: 0 0 14px; }
-    .hints {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px;
-      background: rgba(0,0,0,0.38); border-radius: 14px; padding: 9px 10px; font-size: 12px; color: #fde68a;
-    }
+    .start-card h1 { font-size: 28px; font-weight: 900; color: #fde68a; margin: 0 0 5px; text-shadow: 0 3px 16px rgba(0,0,0,0.85); }
+    .start-card p { font-size: 12.5px; color: #fef3c7; line-height: 1.5; margin: 0 0 12px; }
+    .tech-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-bottom: 12px; }
+    .tech-pill { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(255,255,255,0.1); color: #fde68a; border: 1px solid rgba(251,191,36,0.3); }
     .btn-play {
-      width: 100%; border: 0; border-radius: 18px; padding: 13px; font-size: 18px; font-weight: 900;
+      width: 100%; border: 0; border-radius: 16px; padding: 12px; font-size: 17px; font-weight: 900;
       color: #451a03; cursor: pointer; font-family: inherit;
       background: linear-gradient(135deg, #fef08a, #f59e0b 55%, #d97706);
       box-shadow: 0 8px 26px rgba(245,158,11,0.5);
     }
     .btn-play:active { transform: scale(0.96); }
 
-    /* Modal dialogs */
+    /* Modal Overlays (Full Map, Settings, Shop, Respawn) */
     .modal-bg {
       position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center;
-      padding: 16px; background: rgba(0,0,0,0.7);
+      padding: 12px; background: rgba(6, 4, 2, 0.78); pointer-events: auto;
     }
     .modal-card {
-      max-width: 380px; width: 100%; border-radius: 22px; padding: 18px 20px; border: 1.5px solid rgba(251,191,36,0.55);
+      max-width: 560px; width: 100%; max-height: 92%; overflow-y: auto; border-radius: 22px; padding: 14px 16px;
+      border: 1.5px solid rgba(251,191,36,0.6);
     }
-    .modal-card h2 { margin: 0 0 8px; color: #fcd34d; font-size: 19px; }
-    .modal-card ul { margin: 0 0 14px; padding-right: 18px; font-size: 13px; line-height: 1.6; color: #fef3c7; }
-    .modal-card p { margin: 0 0 14px; font-size: 13px; color: #fef3c7; }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .modal-head h2 { margin: 0; color: #fcd34d; font-size: 17px; font-weight: 900; }
+    .close-x { width: 34px; height: 34px; border-radius: 10px; border: 0; background: rgba(255,255,255,0.12); color: #fff; font-size: 16px; cursor: pointer; }
+
+    /* Full Interactive Map */
+    #fullMapWrap {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden; display: flex; justify-content: center;
+      border: 2px solid rgba(251,191,36,0.45); background: #0b4a5f; margin-bottom: 8px;
+    }
+    #fullMapCanvas { display: block; width: auto; max-width: 100%; max-height: 52vh; aspect-ratio: 38 / 26; cursor: crosshair; touch-action: none; }
+    .ft-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+    .ft-btn {
+      padding: 5px 9px; border-radius: 9px; border: 1px solid rgba(251,191,36,0.45);
+      background: rgba(58,31,12,0.85); color: #fde68a; font-size: 11px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .ft-btn:active { background: #d97706; color: #fff; }
+    .legend { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; font-size: 10px; color: #fde68a; margin-top: 6px; }
+
+    /* Settings & Shop rows */
+    .seg-row { display: flex; gap: 5px; margin-top: 3px; }
+    .seg-btn {
+      flex: 1; padding: 5px 6px; border-radius: 9px; border: 1px solid rgba(251,191,36,0.35);
+      background: rgba(255,255,255,0.08); color: #fef3c7; font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit;
+    }
+    .seg-btn.active { background: #d97706; color: #1c0f04; border-color: #fde68a; }
+    .setting-grp { margin-bottom: 7px; font-size: 11.5px; color: #fde68a; font-weight: 700; }
+    .shop-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: rgba(0,0,0,0.32); border: 1px solid rgba(251,191,36,0.28); border-radius: 14px; padding: 8px 11px; margin-bottom: 7px;
+    }
+    .shop-btn {
+      padding: 6px 12px; border-radius: 10px; border: 0; font-size: 12px; font-weight: 800;
+      background: #f59e0b; color: #451a03; cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .shop-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     @media (max-height: 430px) {
-      .start-card { padding: 14px 18px; }
-      .start-card h1 { font-size: 24px; }
-      .start-card p { font-size: 12px; margin-bottom: 10px; }
-      .hints { margin-bottom: 10px; padding: 6px; font-size: 11px; }
-      .btn-play { padding: 10px; font-size: 16px; }
-      .minimap-wrap { width: 84px; height: 84px; }
-      #joyZone { width: 98px; height: 98px; }
-      #joyKnob { width: 42px; height: 42px; margin: -21px 0 0 -21px; }
-      .act-btn { min-width: 48px; min-height: 48px; }
-      .act-btn.primary { min-width: 58px; min-height: 58px; }
+      .modal-card { padding: 10px 14px; }
+      .modal-head { margin-bottom: 6px; }
+      .modal-head h2 { font-size: 15px; }
+      .start-card { padding: 12px 16px; }
+      .start-card h1 { font-size: 22px; }
+      .start-card p { font-size: 11.5px; margin-bottom: 8px; }
+      .tech-pills { margin-bottom: 8px; }
+      .btn-play { padding: 8px; font-size: 14px; }
+      .minimap-btn { width: 78px; height: 78px; }
+      #joyZone { width: 94px; height: 94px; }
+      #joyKnob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+      .act-btn { min-width: 44px; min-height: 44px; font-size: 9.5px; }
+      .act-btn.primary { min-width: 56px; min-height: 56px; }
+      .icon-btn { width: 36px; height: 36px; font-size: 14px; }
+      .setting-grp { margin-bottom: 5px; font-size: 11px; }
+      #fullMapCanvas { max-height: 54vh; }
     }
   </style>
 </head>
 <body>
-  <canvas id="glCanvas" role="img" aria-label="لعبة طور سيناء ثلاثية الأبعاد - عالم مفتوح"></canvas>
+  <canvas id="glCanvas" role="img" aria-label="لعبة طور سيناء 3D المطوّرة"></canvas>
   <div id="camDragZone" aria-hidden="true"></div>
+  <div id="reticle" class="hidden" aria-hidden="true"></div>
 
   <!-- In-Game HUD -->
   <div id="hud" class="hidden">
@@ -189,8 +250,8 @@
       <div class="stats-col">
         <div class="hud-panel stats-bar">
           <div class="meter-wrap"><span style="color:#fda4af">♥</span><div class="meter-bg"><div id="hpBar" class="meter-fill" style="width:100%;background:linear-gradient(90deg,#ef4444,#f97316)"></div></div></div>
-          <div class="meter-wrap"><span style="color:#fde047">⚡</span><div class="meter-bg" style="width:54px"><div id="stBar" class="meter-fill" style="width:100%;background:linear-gradient(90deg,#eab308,#fef08a)"></div></div></div>
-          <div id="dinarsEl" style="font-size:12px;font-weight:800;color:#fcd34d;font-variant-numeric:tabular-nums">🪙 150</div>
+          <div class="meter-wrap"><span style="color:#fde047">⚡</span><div class="meter-bg" style="width:50px"><div id="stBar" class="meter-fill" style="width:100%;background:linear-gradient(90deg,#eab308,#fef08a)"></div></div></div>
+          <div id="dinarsEl" style="font-size:12px;font-weight:800;color:#fcd34d;font-variant-numeric:tabular-nums">🪙 200</div>
           <div id="respectEl" style="font-size:12px;font-weight:800;color:#6ee7b7;font-variant-numeric:tabular-nums">★ 0</div>
         </div>
         <div class="wanted-row">
@@ -198,37 +259,42 @@
             <span>الثأر:</span>
             <span class="pip" id="w1">⚔</span><span class="pip" id="w2">⚔</span><span class="pip" id="w3">⚔</span><span class="pip" id="w4">⚔</span><span class="pip" id="w5">⚔</span>
           </div>
-          <div id="mountBadge" class="hud-panel mount-badge hidden"></div>
+          <div id="mountBadge" class="hud-panel chip-badge hidden"></div>
+          <div id="wpBadge" class="hud-panel chip-badge gold hidden"></div>
         </div>
       </div>
 
       <div class="right-top">
         <div class="top-btns">
-          <button id="timeBtn" class="icon-btn" type="button" aria-label="تغيير وقت اليوم">🌅</button>
-          <button id="soundBtn" class="icon-btn" type="button" aria-label="الصوت">🔊</button>
-          <button id="helpBtn" class="icon-btn" type="button" aria-label="مساعدة">?</button>
+          <button id="mapBtn" class="icon-btn" type="button" aria-label="فتح الخريطة الكاملة" title="الخريطة (M)">🗺️</button>
+          <button id="camBtn" class="icon-btn" type="button" aria-label="تبديل منظور الكاميرا" title="الكاميرا (C)">📷</button>
+          <button id="timeBtn" class="icon-btn" type="button" aria-label="تغيير وقت اليوم" title="الوقت (T)">🌅</button>
+          <button id="settingsBtn" class="icon-btn" type="button" aria-label="الإعدادات" title="الإعدادات (P)">⚙️</button>
         </div>
-        <div class="hud-panel minimap-wrap">
-          <canvas id="minimapCanvas" width="100" height="100"></canvas>
-          <span id="zoneTag">سوق الطور</span>
-        </div>
+        <button id="minimapBtn" class="minimap-btn" type="button" aria-label="افتح الخريطة الكاملة">
+          <span id="mapHintTag">افتح الخريطة</span>
+          <canvas id="minimapCanvas" width="120" height="120"></canvas>
+          <span id="zoneTag">ميناء الطور</span>
+        </button>
       </div>
     </div>
 
     <div id="toast" class="hud-panel hidden"></div>
 
     <div class="row-bottom">
-      <div id="joyZone" aria-label="عصا التحكم"><div id="joyKnob"></div></div>
+      <div id="joyZone" aria-label="عصا التحكم في الحركة"><div id="joyKnob"></div></div>
 
-      <div id="missionBox" class="hud-panel hidden">
+      <div id="missionBox" class="hud-panel hidden" title="اضغط لفتح الخريطة">
         <div id="missionTitle"></div>
         <div id="missionDesc"></div>
         <div id="missionTimer"></div>
       </div>
 
-      <div class="actions-col">
+      <div class="actions-grid">
         <div class="actions-row">
+          <button id="btnInteract" class="act-btn hidden" type="button"><span class="ico" id="interIco">🛒</span><span id="interLbl">تفاعل</span></button>
           <button id="btnMount" class="act-btn" type="button"><span class="ico" id="mountIco">🐪</span><span id="mountLbl">ركوب</span></button>
+          <button id="btnJump" class="act-btn" type="button"><span class="ico">⬆️</span><span>قفز</span></button>
           <button id="btnSprint" class="act-btn" type="button"><span class="ico">💨</span><span>عدو</span></button>
         </div>
         <div class="actions-row">
@@ -242,42 +308,130 @@
   <!-- Start Screen -->
   <div id="startOverlay">
     <div class="hud-panel start-card">
-      <div class="badge-3d">✦ الإصدار 3D الكامل v2.0 ✦</div>
+      <div class="badge-3d">✦ الإصدار الفائق 3D — v3.0 ✦</div>
       <h1>طور سيناء: فجر الجاهلية</h1>
-      <p>عالم مفتوح ثلاثي الأبعاد على طراز GTA — ميناء البحر الأحمر، واحة النخيل، مضارب القبائل وجبال جنوب سيناء. امتطِ الخيل والجمال والقوارب، نافس على القوافل، واهرب من فرسان الثأر!</p>
-      <div class="hints">
-        <div>🕹️ / WASD : الحركة</div>
-        <div>👆 اسحب يميناً : الكاميرا</div>
-        <div>⚔️ / Space : سيف</div>
-        <div>🏹 / F : قوس وسهام</div>
-        <div>🐪 / E : ركوب ونزول</div>
-        <div>💨 / Shift : عدو سريع</div>
+      <p>إعادة بناء رسومية شاملة بكل تقنيات الـ 3D الإجرائية + خريطة تفاعلية كاملة بانتقال سريع وتحديد نقاط GPS + تحكم كامل (قفز، متجر ترقيات، كاميرا 1P/3P، وإعدادات جودة)!</p>
+      <div class="tech-pills">
+        <span class="tech-pill">انعكاس مستوي للبحر</span>
+        <span class="tech-pill">ضباب حجمي</span>
+        <span class="tech-pill">خامات إجرائية</span>
+        <span class="tech-pill">أوراق مقصوصة + SSS</span>
+        <span class="tech-pill">تكرار Instancing</span>
+        <span class="tech-pill">ظلال ناعمة + توهج</span>
+        <span class="tech-pill">أسطح متحركة</span>
       </div>
       <button id="startBtn" class="btn-play" type="button">ابدأ المغامرة 3D</button>
       <div id="webglErr" class="hidden" style="margin-top:10px;color:#fda4af;font-size:12px;"></div>
     </div>
   </div>
 
-  <!-- Help Dialog -->
-  <div id="helpOverlay" class="modal-bg hidden">
+  <!-- Full Interactive Map Overlay -->
+  <div id="fullMapOverlay" class="modal-bg hidden">
     <div class="hud-panel modal-card">
-      <h2>دليل طور سيناء 3D</h2>
-      <ul>
-        <li><strong>الحركة والكاميرا:</strong> عصا اليسار للتحرك، واسحب الشاشة في اليمين للدوران بالكاميرا حول البطل.</li>
-        <li><strong>الركوب (E / 🐪):</strong> اقرب من فرس أو جمل أو القارب الشراعي عند رصيف الميناء!</li>
-        <li><strong>المهام الذهبية:</strong> اتجه نحو أعمدة النور الذهبية (إغارة قافلة، سباق الهجن، كنز مغارة سيناء).</li>
-        <li><strong>بئر الواحة:</strong> اقرب من البئر الفيروزي في الوسط لاسترجاع صحتك.</li>
-        <li><strong>الثأر والمطاردة:</strong> الهجوم على السوق أو القافلة يرفع مستوى الثأر ويطاردك فرسان القبيلة. اهرب للجبال أو البحر!</li>
-      </ul>
-      <button id="closeHelpBtn" class="btn-play" style="padding:10px;font-size:15px" type="button">كمّل اللعب</button>
+      <div class="modal-head">
+        <h2>🗺️ خريطة طور سيناء التفاعلية</h2>
+        <button id="closeMapBtn" class="close-x" type="button" aria-label="إغلاق الخريطة">✕</button>
+      </div>
+      <p style="font-size:11.5px;color:#fef3c7;margin:0 0 8px;">اضغط أي مكان على الخريطة لوضع <strong>علامة GPS</strong> مضيئة في العالم 3D، أو استخدم أزرار <strong>الانتقال السريع</strong>:</p>
+      <div id="fullMapWrap">
+        <canvas id="fullMapCanvas" width="760" height="520"></canvas>
+      </div>
+      <div class="ft-row">
+        <button class="ft-btn" type="button" data-ft="port">⚓ ميناء الطور</button>
+        <button class="ft-btn" type="button" data-ft="oasis">🌴 واحة النخيل</button>
+        <button class="ft-btn" type="button" data-ft="north">⛺ القبيلة الشمالية</button>
+        <button class="ft-btn" type="button" data-ft="south">⛺ القبيلة الجنوبية</button>
+        <button class="ft-btn" type="button" data-ft="cave">💎 مغارة سيناء</button>
+        <button class="ft-btn" type="button" id="clearWpBtn" style="border-color:#94a3b8;color:#e2e8f0;">✖ مسح العلامة</button>
+      </div>
+      <div class="legend">
+        <span>⚪ موقعك</span>
+        <span>🟢 علامة GPS</span>
+        <span>🟡 مهمة</span>
+        <span>🟠 قافلة</span>
+        <span>🔵 بئر الشفاء</span>
+        <span>🟣 متجر السوق</span>
+        <span>🔴/🔵 مطاردون</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings / Pause Overlay -->
+  <div id="settingsOverlay" class="modal-bg hidden">
+    <div class="hud-panel modal-card" style="max-width:410px;">
+      <div class="modal-head">
+        <h2>⚙️ الإعدادات والتحكم</h2>
+        <button id="closeSettingsBtn" class="close-x" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="setting-grp">
+        <div>جودة الرسوميات (حسب قوة موبايلك):</div>
+        <div class="seg-row">
+          <button class="seg-btn" type="button" data-q="low">منخفض (سريع)</button>
+          <button class="seg-btn active" type="button" data-q="med">متوازن</button>
+          <button class="seg-btn" type="button" data-q="high">فائق (انعكاس)</button>
+        </div>
+      </div>
+      <div class="setting-grp">
+        <div>وقت اليوم:</div>
+        <div class="seg-row">
+          <button class="seg-btn" type="button" data-tod="0.22">صباح</button>
+          <button class="seg-btn" type="button" data-tod="0.42">ظهر</button>
+          <button class="seg-btn active" type="button" data-tod="0.69">غروب</button>
+          <button class="seg-btn" type="button" data-tod="0.88">ليل</button>
+        </div>
+      </div>
+      <div class="setting-grp">
+        <div>منظور الكاميرا (C):</div>
+        <div class="seg-row">
+          <button class="seg-btn active" type="button" data-cm="0">ثالث قريب</button>
+          <button class="seg-btn" type="button" data-cm="1">ثالث واسع</button>
+          <button class="seg-btn" type="button" data-cm="2">منظور أول</button>
+        </div>
+      </div>
+      <div class="setting-grp">
+        <label style="display:flex;justify-content:space-between;"><span>حساسية دوران الكاميرا</span><span id="sensVal">1.0x</span></label>
+        <input id="sensRange" type="range" min="0.4" max="2.2" step="0.1" value="1.0" style="width:100%;accent-color:#f59e0b;" />
+      </div>
+      <div class="setting-grp" style="display:flex;gap:8px;">
+        <button id="toggleSoundBtn" class="seg-btn active" type="button">🔊 الصوت: شغال</button>
+        <button id="unstuckBtn" class="seg-btn" type="button">↻ العودة للواحة</button>
+      </div>
+      <button id="resumeSettingsBtn" class="btn-play" style="padding:10px;font-size:15px;" type="button">كمّل اللعب</button>
+    </div>
+  </div>
+
+  <!-- Market Upgrade Shop Overlay -->
+  <div id="shopOverlay" class="modal-bg hidden">
+    <div class="hud-panel modal-card" style="max-width:400px;">
+      <div class="modal-head">
+        <h2>🛒 متجر سوق الطور</h2>
+        <button id="closeShopBtn" class="close-x" type="button" aria-label="إغلاق">✕</button>
+      </div>
+      <div style="font-size:12px;color:#fcd34d;margin-bottom:10px;font-weight:800;">رصيدك: <span id="shopDinars">200</span> دينار</div>
+      <div class="shop-item">
+        <div><strong style="color:#fde68a">⚔️ صقل السيف العربي</strong><div style="font-size:11px;color:#e5e7eb">يزيد قوة الضربة (+15 ضرر) — مستوى <span id="lvSword">1</span></div></div>
+        <button id="buySword" class="shop-btn" type="button">120 🪙</button>
+      </div>
+      <div class="shop-item">
+        <div><strong style="color:#fde68a">🏹 قوس خشب السنديان</strong><div style="font-size:11px;color:#e5e7eb">سهام أسرع وأقوى — مستوى <span id="lvBow">1</span></div></div>
+        <button id="buyBow" class="shop-btn" type="button">110 🪙</button>
+      </div>
+      <div class="shop-item">
+        <div><strong style="color:#fde68a">💧 قربة ماء الواحة</strong><div style="font-size:11px;color:#e5e7eb">استرجاع كامل للصحة واللياقة فوراً</div></div>
+        <button id="buyHeal" class="shop-btn" type="button">40 🪙</button>
+      </div>
+      <div class="shop-item">
+        <div><strong style="color:#fde68a">🕊️ صلح مع القبيلة</strong><div style="font-size:11px;color:#e5e7eb">يمسح مستوى الثأر ويوقف المطاردة</div></div>
+        <button id="buyPardon" class="shop-btn" type="button">90 🪙</button>
+      </div>
     </div>
   </div>
 
   <!-- Respawn Dialog -->
   <div id="wastedOverlay" class="modal-bg hidden">
-    <div class="hud-panel modal-card" style="text-align:center;border-color:rgba(244,63,94,0.7)">
-      <h2 style="color:#fb7185;font-size:26px">سقطت في الصحراء!</h2>
-      <p id="wastedMsg">استفقت عند بئر الواحة.</p>
+    <div class="hud-panel modal-card" style="text-align:center;max-width:340px;border-color:rgba(244,63,94,0.75)">
+      <h2 style="color:#fb7185;font-size:26px;margin:0 0 8px;">سقطت في الصحراء!</h2>
+      <p id="wastedMsg" style="font-size:13px;color:#fef3c7;margin:0 0 14px;">استفقت عند بئر الواحة.</p>
       <button id="respawnBtn" class="btn-play" style="padding:10px;font-size:16px" type="button">انهض وكمّل</button>
     </div>
   </div>
@@ -287,36 +441,38 @@
 (() => {
   'use strict';
 
-  // === CHECK THREE.JS & WEBGL ===
+  // === INITIALIZE WEBGL RENDERER ===
   const canvas = document.getElementById('glCanvas');
   const webglErr = document.getElementById('webglErr');
   let renderer;
   try {
-    if (typeof THREE === 'undefined') throw new Error('تعذر تحميل محرك 3D (three.min.js).');
+    if (typeof THREE === 'undefined') throw new Error('three.min.js غير متاح.');
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.12;
   } catch (err) {
     webglErr.textContent = 'WebGL غير مدعوم على هذا الجهاز: ' + err.message;
     webglErr.classList.remove('hidden');
     return;
   }
 
-  // === ANDROID NATIVE HAPTICS BRIDGE ===
-  function haptic(ms = 25) {
+  // === GRAPHICS SETTINGS (default 'high' for planar reflection + volumetric glow on capable devices, switchable!) ===
+  let quality = 'med'; // 'low' | 'med' | 'high'
+  let camMode = 0; // 0: close 3P, 1: wide 3P, 2: first-person
+  let camSens = 1.0;
+
+  // === NATIVE ANDROID HAPTICS ===
+  function haptic(ms = 24) {
     try {
-      if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') {
-        window.AndroidBridge.vibrate(ms);
-      } else if (navigator.vibrate) {
-        navigator.vibrate(ms);
-      }
+      if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') window.AndroidBridge.vibrate(ms);
+      else if (navigator.vibrate) navigator.vibrate(ms);
     } catch (_) {}
   }
 
-  // === AUDIO ENGINE (Procedural Web Audio - Zero External Files) ===
+  // === PROCEDURAL WEB AUDIO ===
   let audioCtx = null, soundOn = true, lastStepT = 0;
   function acGet() {
     if (!soundOn) return null;
@@ -335,7 +491,7 @@
     gn.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(gn); gn.connect(ac.destination); o.start(t); o.stop(t + d + 0.02);
   }
-  function noise(d, freq=900, g=0.08) {
+  function noise(d, freq=900, g=0.07) {
     const ac = acGet(); if (!ac) return;
     const len = Math.floor(ac.sampleRate * d), buf = ac.createBuffer(1, len, ac.sampleRate), ch = buf.getChannelData(0);
     for (let i = 0; i < len; i++) ch[i] = (Math.random()*2 - 1) * (1 - i/len);
@@ -344,27 +500,182 @@
     const gn = ac.createGain(); gn.gain.value = g;
     s.connect(fl); fl.connect(gn); gn.connect(ac.destination); s.start();
   }
-  const sfxSword = () => { noise(0.16, 1250, 0.14); tone(300, 0.1, 'sawtooth', 0.05, 110); };
-  const sfxBow = () => { tone(520, 0.12, 'triangle', 0.09, 165); noise(0.12, 2300, 0.05); };
-  const sfxHit = () => { noise(0.12, 420, 0.18); tone(120, 0.11, 'square', 0.07, 50); };
-  const sfxCoin = () => { tone(587, 0.12, 'sine', 0.08); setTimeout(() => tone(880, 0.18, 'sine', 0.09), 70); };
-  const sfxMount = () => tone(220, 0.16, 'triangle', 0.09, 340);
-  const sfxHijaz = () => [293.66,311.13,369.99,392.0,440.0].forEach((f,i)=>setTimeout(()=>tone(f,0.34,'triangle',0.065),i*90));
-  const sfxWanted = () => { tone(196,0.25,'sawtooth',0.08,146); setTimeout(()=>tone(220,0.34,'sawtooth',0.08,155),140); };
-  function sfxStep(kind) {
-    const now = performance.now(), gap = kind==='horse'?195:kind==='camel'?300:kind==='boat'?430:275;
-    if (now - lastStepT < gap) return;
-    lastStepT = now;
-    if (kind === 'boat') noise(0.2, 500, 0.045);
-    else if (kind === 'horse') tone(95 + Math.random()*25, 0.05, 'triangle', 0.045, 55);
-    else noise(0.06, 650, 0.025);
+  const sfxSword = () => { noise(0.15, 1250, 0.13); tone(300, 0.1, 'sawtooth', 0.05, 110); };
+  const sfxBow = () => { tone(520, 0.12, 'triangle', 0.08, 165); noise(0.12, 2300, 0.05); };
+  const sfxHit = () => { noise(0.12, 420, 0.16); tone(115, 0.11, 'square', 0.07, 50); };
+  const sfxCoin = () => { tone(587, 0.11, 'sine', 0.08); setTimeout(() => tone(880, 0.17, 'sine', 0.09), 70); };
+  const sfxMount = () => tone(220, 0.15, 'triangle', 0.08, 340);
+  const sfxJump = () => tone(180, 0.14, 'sine', 0.06, 360);
+  const sfxHijaz = () => [293.66,311.13,369.99,392.0,440.0].forEach((f,i)=>setTimeout(()=>tone(f,0.34,'triangle',0.065),i*85));
+  const sfxWanted = () => { tone(196,0.24,'sawtooth',0.08,146); setTimeout(()=>tone(220,0.32,'sawtooth',0.08,155),140); };
+  function sfxStep(k) {
+    const now = performance.now(), gap = k==='horse'?195:k==='camel'?300:k==='boat'?430:275;
+    if (now - lastStepT < gap) return; lastStepT = now;
+    if (k==='boat') noise(0.2, 500, 0.04);
+    else if (k==='horse') tone(95 + Math.random()*25, 0.05, 'triangle', 0.045, 55);
+    else noise(0.05, 650, 0.025);
   }
 
-  // === WORLD MATH (Single Source of Truth!) ===
+  // =========================================================================
+  // 1. PROCEDURAL TEXTURES (Sand, Mudbrick, Stone, Tent, Wood, Normal, Alpha)
+  // =========================================================================
+  function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    drawFn(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeatX, repeatY);
+    return t;
+  }
+
+  const sandBumpTex = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 2) {
+      const v = Math.floor(128 + Math.sin(y * 0.24) * 58 + Math.cos(y * 0.07) * 18);
+      g.fillStyle = `rgb(${v},${v},${v})`;
+      g.fillRect(0, y, w, 2);
+    }
+    for (let i = 0; i < 1800; i++) {
+      const v = 90 + Math.floor(Math.random() * 80);
+      g.fillStyle = `rgba(${v},${v},${v},0.35)`;
+      g.fillRect(Math.random()*w, Math.random()*h, 2, 2);
+    }
+  }, 14, 12);
+
+  const mudTex = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#c59563'; g.fillRect(0, 0, w, h);
+    for (let row = 0; row < 16; row++) {
+      const y = row * 16, off = (row % 2) * 16;
+      for (let x = -16; x < w; x += 32) {
+        const shade = (Math.random() - 0.5) * 24;
+        g.fillStyle = `rgb(${198+shade},${150+shade*0.8},${100+shade*0.6})`;
+        g.fillRect(x + off + 1, y + 1, 30, 14);
+      }
+    }
+    for (let i = 0; i < 1200; i++) {
+      g.fillStyle = i%2===0 ? 'rgba(255,235,200,0.09)' : 'rgba(60,30,10,0.12)';
+      g.fillRect(Math.random()*w, Math.random()*h, 3, 2);
+    }
+  }, 2, 1);
+
+  const stoneTex = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#7e5538'; g.fillRect(0, 0, w, h);
+    for (let row = 0; row < 8; row++) {
+      const y = row * 32, off = (row % 2) * 24;
+      for (let x = -24; x < w; x += 48) {
+        const sh = (Math.random() - 0.5) * 28;
+        g.fillStyle = `rgb(${155+sh},${108+sh*0.8},${74+sh*0.6})`;
+        g.fillRect(x + off + 2, y + 2, 44, 28);
+      }
+    }
+  }, 2, 1);
+
+  const tentTex = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#241a15'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 6) { g.fillStyle = y%12===0?'rgba(255,255,255,0.05)':'rgba(0,0,0,0.15)'; g.fillRect(0, y, w, 3); }
+    // Authentic red & gold Bedouin woven stripes
+    g.fillStyle = '#8f1d1d'; g.fillRect(0, 190, w, 24);
+    g.fillStyle = '#d97706'; g.fillRect(0, 184, w, 5); g.fillRect(0, 215, w, 5);
+    g.fillStyle = '#fde68a';
+    for (let x = 0; x < w; x += 24) { g.beginPath(); g.moveTo(x+12,193); g.lineTo(x+20,202); g.lineTo(x+12,211); g.lineTo(x+4,202); g.closePath(); g.fill(); }
+  }, 2, 1);
+
+  const woodTex = makeCanvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#744625'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++) {
+      const y = i * 32;
+      g.fillStyle = `rgb(${112 + (i%3)*10},${68 + (i%2)*8},${36 + (i%3)*4})`;
+      g.fillRect(0, y + 1, w, 30);
+      g.fillStyle = 'rgba(30,15,5,0.55)'; g.fillRect(0, y, w, 2);
+      for (let s = 0; s < 14; s++) { g.fillStyle = 'rgba(40,20,8,0.16)'; g.fillRect(0, y+3+Math.random()*24, w, 1.5); }
+    }
+  }, 3, 1);
+
+  // ALPHA-CUT FOLIAGE: Feathered serrated palm frond texture!
+  const palmFrondTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 256, 128);
+    // Central spine
+    g.fillStyle = '#4b6e29'; g.fillRect(0, 61, 240, 6);
+    // Feathered leaflets on both sides
+    for (let i = 0; i < 24; i++) {
+      const x = 12 + i * 10;
+      const len = Math.sin((i / 24) * Math.PI) * 56 + 6;
+      g.fillStyle = i > 16 ? '#6ca137' : '#3d7c30';
+      g.beginPath(); g.moveTo(x, 62); g.lineTo(x + 12, 62 - len); g.lineTo(x + 6, 62); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(x, 66); g.lineTo(x + 12, 66 + len); g.lineTo(x + 6, 66); g.closePath(); g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.needsUpdate = true;
+    return t;
+  })();
+
+  // ALPHA-CUT DESERT SCRUB / OASIS GRASS TUFT
+  const bushTex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d'); g.clearRect(0, 0, 128, 128);
+    for (let i = 0; i < 14; i++) {
+      const x = 32 + Math.random() * 64;
+      const ang = (x - 64) * 0.015;
+      const h = 55 + Math.random() * 58;
+      g.fillStyle = i % 2 === 0 ? '#557a34' : '#7b8a3f';
+      g.beginPath(); g.moveTo(x - 5, 126); g.lineTo(x + ang * 40, 126 - h); g.lineTo(x + 5, 126); g.closePath(); g.fill();
+    }
+    return new THREE.CanvasTexture(c);
+  })();
+
+  // ANIMATED NORMALS: Seamless procedural water normal map
+  const waterNormalTex = makeCanvasTex(256, 256, (g, w, h) => {
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const u = x / w * Math.PI * 2, v = y / h * Math.PI * 2;
+        const nx = Math.cos(u * 3 + Math.sin(v * 2)) * 0.35 + Math.sin(v * 4 - u * 2) * 0.25;
+        const ny = Math.sin(v * 3 + Math.cos(u * 2)) * 0.35 + Math.cos(u * 4 + v * 2) * 0.25;
+        const idx = (y * w + x) * 4;
+        img.data[idx] = Math.floor((nx * 0.5 + 0.5) * 255);
+        img.data[idx+1] = Math.floor((ny * 0.5 + 0.5) * 255);
+        img.data[idx+2] = 240;
+        img.data[idx+3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }, 6, 8);
+
+  // EMISSIVE + BLOOM HALO SPRITE
+  const glowHaloTex = (() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255, 244, 200, 1)');
+    gr.addColorStop(0.28, 'rgba(255, 180, 68, 0.72)');
+    gr.addColorStop(0.62, 'rgba(255, 120, 30, 0.2)');
+    gr.addColorStop(1, 'rgba(255, 80, 10, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+
+  // SOFT MIST SHEET (Volumetric Fog layers)
+  const mistTex = (() => {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(128, 128, 10, 128, 128, 128);
+    gr.addColorStop(0, 'rgba(255, 214, 168, 0.42)');
+    gr.addColorStop(0.55, 'rgba(235, 178, 128, 0.16)');
+    gr.addColorStop(1, 'rgba(235, 178, 128, 0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    return new THREE.CanvasTexture(c);
+  })();
+
+  // =========================================================================
+  // 2. WORLD DISPLACEMENT & HEIGHTFIELD (Single Source of Truth)
+  // =========================================================================
   const WORLD_HALF_X = 190, WORLD_HALF_Z = 160;
   const SEA_Y = 0;
   const WELL = { x: 14, z: 0 };
-  const PIER = { xMin: -108, xMax: -56, zMin: -5.5, zMax: 5.5, y: 1.55 };
+  const SHOP = { x: -14, z: -10 };
+  const PIER = { xMin: -108, xMax: -56, zMin: -5.5, zMax: 5.5, y: 1.75 };
   const CAVE = { x: 132, z: -26 };
 
   function shoreX(z) {
@@ -373,263 +684,349 @@
   function isOnPier(x, z) {
     return x >= PIER.xMin && x <= PIER.xMax && z >= PIER.zMin && z <= PIER.zMax;
   }
+  function fbm2(x, z) {
+    return Math.sin(x * 0.048) * Math.cos(z * 0.042) * 1.1
+      + Math.sin((x + z) * 0.026) * 0.65
+      + Math.cos(x * 0.11 - z * 0.085) * 0.32;
+  }
   function terrainHeight(x, z) {
     const sx = shoreX(z);
-    if (x < sx) {
-      // Sandy slope descending into turquoise Red Sea
-      return Math.max(-5.5, (x - sx) * 0.16);
-    }
+    if (x < sx) return Math.max(-5.8, (x - sx) * 0.17);
     const dist = x - sx;
-    // Gentle beach rise into desert floor
-    let h = Math.min(2.6, dist * 0.12);
-    // Soft rolling dunes in desert middle
-    if (dist > 14 && x < 102) {
-      h += Math.sin(x * 0.048) * Math.cos(z * 0.042) * 1.15;
-      h += Math.sin((x + z) * 0.026) * 0.65;
-    }
-    // Flatten gently around oasis market center
+    let h = Math.min(2.7, dist * 0.125);
+    if (dist > 14 && x < 102) h += fbm2(x, z);
     const wd = Math.hypot(x - WELL.x, z - WELL.z);
-    if (wd < 32) {
-      const t = Math.max(0, 1 - wd / 32);
-      h = h * (1 - t * t) + 1.65 * (t * t);
-    }
-    // Towering red-ochre Sinai mountains on the east!
-    if (x > 96) {
-      const m = (x - 96) / 68;
-      // Carve canyon pass toward the treasure cave
+    if (wd < 32) { const t = Math.max(0, 1 - wd / 32); h = h * (1 - t*t) + 1.65 * (t*t); }
+    if (x > 94) {
+      const m = (x - 94) / 68;
       const passFactor = Math.max(0.14, Math.min(1, Math.hypot(x - CAVE.x, z - CAVE.z) / 26));
-      const ridge = 1 + 0.55 * Math.sin(z * 0.095) + 0.35 * Math.cos(x * 0.11 - z * 0.07);
-      h += Math.pow(m, 1.55) * 44 * ridge * passFactor;
+      const peaks = 1.0 + 0.55 * Math.abs(Math.sin(z * 0.085)) + 0.42 * Math.cos(x * 0.12 - z * 0.07);
+      h += Math.pow(m, 1.48) * 52 * peaks * passFactor;
     }
     return h;
   }
-  function groundY(x, z) {
-    if (isOnPier(x, z)) return PIER.y;
-    return Math.max(SEA_Y, terrainHeight(x, z));
-  }
+  function groundY(x, z) { return isOnPier(x, z) ? PIER.y : Math.max(SEA_Y, terrainHeight(x, z)); }
 
-  // === SCENE, LIGHTING & SKY ===
+  // =========================================================================
+  // 3. SCENE, LIGHTING, SOFT SHADOWS & SKY
+  // =========================================================================
   const scene = new THREE.Scene();
-  const fog = new THREE.FogExp2(0xe3a870, 0.0052);
+  const fog = new THREE.FogExp2(0xe29760, 0.0048);
   scene.fog = fog;
-  scene.background = new THREE.Color(0xe6a164);
+  scene.background = new THREE.Color(0xd88450);
 
-  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 420);
+  const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 460);
+  // Mirror camera for REAL PLANAR REFLECTION on Red Sea!
+  const reflCamera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 460);
+  let reflTarget = new THREE.WebGLRenderTarget(512, 256, {
+    minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat
+  });
 
-  const hemiLight = new THREE.HemisphereLight(0xffe1b0, 0x8b5a34, 0.85);
+  const hemiLight = new THREE.HemisphereLight(0xffdfb0, 0x6e4729, 0.9);
   scene.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffd28d, 1.65);
-  sunLight.position.set(-90, 62, 55);
+  const sunLight = new THREE.DirectionalLight(0xffc97d, 1.85);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 10;
-  sunLight.shadow.camera.far = 260;
-  const sd = 85;
+  sunLight.shadow.camera.far = 220;
+  const sd = 72;
   sunLight.shadow.camera.left = -sd; sunLight.shadow.camera.right = sd;
   sunLight.shadow.camera.top = sd; sunLight.shadow.camera.bottom = -sd;
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
+  scene.add(sunLight.target);
 
-  // Visible Sun Sphere
-  const sunDisc = new THREE.Mesh(
-    new THREE.SphereGeometry(12, 16, 16),
-    new THREE.MeshBasicMaterial({ color: 0xffefc2 })
-  );
-  sunDisc.position.set(-180, 58, 120);
+  // Sun Disc + Volumetric Bloom Halo
+  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(11, 18, 18), new THREE.MeshBasicMaterial({ color: 0xfff5d4 }));
   scene.add(sunDisc);
+  const sunHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowHaloTex, color: 0xffc066, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sunHalo.scale.set(95, 95, 1);
+  sunDisc.add(sunHalo);
 
-  // Starfield (fades in at night!)
+  // Starfield (glows at sunset/night!)
   const starGeo = new THREE.BufferGeometry();
-  const starPos = [];
-  for (let i = 0; i < 450; i++) {
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.random() * Math.PI * 0.45;
-    const r = 290;
-    starPos.push(Math.cos(theta)*Math.sin(phi)*r, Math.cos(phi)*r + 25, Math.sin(theta)*Math.sin(phi)*r);
+  const sPos = [];
+  for (let i = 0; i < 650; i++) {
+    const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.44, r = 310;
+    sPos.push(Math.cos(th)*Math.sin(ph)*r, Math.cos(ph)*r + 20, Math.sin(th)*Math.sin(ph)*r);
   }
-  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
-  const starMat = new THREE.PointsMaterial({ color: 0xfff8dc, size: 1.5, transparent: true, opacity: 0 });
-  const stars = new THREE.Points(starGeo, starMat);
-  scene.add(stars);
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  const starMat = new THREE.PointsMaterial({ color: 0xfff9e6, size: 1.7, transparent: true, opacity: 0.35 });
+  scene.add(new THREE.Points(starGeo, starMat));
 
-  // === 3D TERRAIN MESH (Vertex-colored Dunes, Oasis, Wet Sand & Sinai Peaks!) ===
-  const tGeo = new THREE.PlaneGeometry(WORLD_HALF_X * 2, WORLD_HALF_Z * 2, 120, 100);
+  // === DISPLACED TERRAIN WITH SAND RIPPLE BUMP ===
+  const tGeo = new THREE.PlaneGeometry(WORLD_HALF_X * 2, WORLD_HALF_Z * 2, 136, 114);
   tGeo.rotateX(-Math.PI / 2);
-  const posAttr = tGeo.attributes.position;
-  const colors = [];
-  const col = new THREE.Color();
-
-  for (let i = 0; i < posAttr.count; i++) {
-    const x = posAttr.getX(i), z = posAttr.getZ(i);
-    const y = terrainHeight(x, z);
-    posAttr.setY(i, y);
-
-    const sx = shoreX(z);
-    const wd = Math.hypot(x - WELL.x, z - WELL.z);
-    if (x < sx - 2) col.setHex(0x88c9be); // sandy shallow seabed
-    else if (x < sx + 3) col.setHex(0xcab082); // wet shore sand
-    else if (wd < 23) col.lerpColors(new THREE.Color(0x4c7e38), new THREE.Color(0xdcb472), Math.pow(wd / 23, 1.5)); // lush oasis!
-    else if (y > 14) col.setHex(0x8a422b); // high Sinai granite
-    else if (y > 6) col.lerpColors(new THREE.Color(0xc47e48), new THREE.Color(0x9a4d32), (y - 6) / 8); // foothills
-    else {
-      // Road band slight lighter tint
-      const onRoad = Math.abs(z) < 6 && x > -58 && x < 120;
-      col.setHex(onRoad ? 0xebd19c : 0xdcb370);
-    }
-    colors.push(col.r, col.g, col.b);
+  const tPos = tGeo.attributes.position, tCol = [], tmpC = new THREE.Color();
+  for (let i = 0; i < tPos.count; i++) {
+    const x = tPos.getX(i), z = tPos.getZ(i);
+    const y = terrainHeight(x, z); tPos.setY(i, y);
+    const sx = shoreX(z), wd = Math.hypot(x - WELL.x, z - WELL.z);
+    if (x < sx - 1.5) tmpC.setHex(0x6fb8b0);
+    else if (x < sx + 3.5) tmpC.setHex(0xbba074);
+    else if (wd < 24) tmpC.lerpColors(new THREE.Color(0x3f7531), new THREE.Color(0xd7ae6b), Math.pow(wd / 24, 1.4));
+    else if (y > 26) tmpC.setHex(0x693424); // high dark peaks
+    else if (y > 14) tmpC.setHex(0x8e442c);
+    else if (y > 5.5) tmpC.lerpColors(new THREE.Color(0xc47e48), new THREE.Color(0x9a4d32), (y - 5.5) / 8.5);
+    else tmpC.setHex(Math.abs(z) < 6 && x > -58 && x < 120 ? 0xecd39f : 0xdcb16a);
+    tCol.push(tmpC.r, tmpC.g, tmpC.b);
   }
-  tGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  tGeo.setAttribute('color', new THREE.Float32BufferAttribute(tCol, 3));
   tGeo.computeVertexNormals();
-  const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.02, flatShading: true });
-  const terrainMesh = new THREE.Mesh(tGeo, terrainMat);
+  const terrainMesh = new THREE.Mesh(tGeo, new THREE.MeshStandardMaterial({
+    vertexColors: true, bumpMap: sandBumpTex, bumpScale: 0.42, roughness: 0.9, metalness: 0.03
+  }));
   terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
-  // === ANIMATED 3D RED SEA ===
-  const seaGeo = new THREE.PlaneGeometry(170, WORLD_HALF_Z * 2.1, 36, 48);
-  seaGeo.rotateX(-Math.PI / 2);
-  seaGeo.translate(-145, SEA_Y, 0);
-  const seaMat = new THREE.MeshStandardMaterial({
-    color: 0x0f8fa0, emissive: 0x063847, emissiveIntensity: 0.25,
-    roughness: 0.22, metalness: 0.35, transparent: true, opacity: 0.86, flatShading: true
-  });
-  const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-  seaMesh.receiveShadow = true;
-  scene.add(seaMesh);
-  const seaBaseY = new Float32Array(seaGeo.attributes.position.count);
-  for (let i = 0; i < seaBaseY.length; i++) seaBaseY[i] = seaGeo.attributes.position.getY(i);
+  // =========================================================================
+  // 4. RED SEA WITH REAL PLANAR REFLECTION + ANIMATED NORMALS SHADER!
+  // =========================================================================
+  const waterUniforms = {
+    uTime: { value: 0 },
+    uReflTex: { value: reflTarget.texture },
+    uNormalTex: { value: waterNormalTex },
+    uSunDir: { value: new THREE.Vector3(-0.7, 0.3, 0.4).normalize() },
+    uSunColor: { value: new THREE.Color(0xffd082) },
+    uSkyColor: { value: new THREE.Color(0xe29760) },
+    uDeepColor: { value: new THREE.Color(0x074359) },
+    uShallowColor: { value: new THREE.Color(0x1f9ca8) },
+    uUseRefl: { value: 1.0 },
+    uTexMatrix: { value: new THREE.Matrix4() }
+  };
+  const waterMat = new THREE.ShaderMaterial({
+    uniforms: waterUniforms,
+    transparent: true,
+    vertexShader: `
+      uniform float uTime;
+      uniform mat4 uTexMatrix;
+      varying vec3 vWorldPos;
+      varying vec4 vReflCoord;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec3 p = position;
+        p.y += sin(p.x * 0.14 + uTime * 1.9) * 0.24 + cos(p.z * 0.11 + uTime * 1.4) * 0.18;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorldPos = wp.xyz;
+        vReflCoord = uTexMatrix * wp;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform sampler2D uReflTex;
+      uniform sampler2D uNormalTex;
+      uniform vec3 uSunDir;
+      uniform vec3 uSunColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uDeepColor;
+      uniform vec3 uShallowColor;
+      uniform float uUseRefl;
+      varying vec3 vWorldPos;
+      varying vec4 vReflCoord;
+      varying vec2 vUv;
+      void main() {
+        vec2 n1 = texture2D(uNormalTex, vWorldPos.xz * 0.032 + vec2(uTime * 0.025, uTime * 0.014)).rg * 2.0 - 1.0;
+        vec2 n2 = texture2D(uNormalTex, vWorldPos.xz * 0.055 - vec2(uTime * 0.019, uTime * 0.028)).rg * 2.0 - 1.0;
+        vec3 N = normalize(vec3((n1.x + n2.x) * 0.26, 1.0, (n1.y + n2.y) * 0.26));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
-  // === WOODEN PIER ===
-  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a4b28, roughness: 0.9 });
-  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x4b2c17, roughness: 0.95 });
+        float shoreDist = abs(vWorldPos.x - (-66.0 + sin(vWorldPos.z * 0.031) * 14.0 + cos(vWorldPos.z * 0.072 + 1.1) * 6.0));
+        float shallow = clamp(1.0 - shoreDist / 45.0, 0.0, 1.0);
+        vec3 baseCol = mix(uDeepColor, uShallowColor, shallow);
+
+        vec3 reflCol = uSkyColor;
+        if (uUseRefl > 0.5) {
+          vec2 projUv = vReflCoord.xy / max(0.001, vReflCoord.w);
+          projUv += N.xz * 0.04;
+          projUv = clamp(projUv, 0.002, 0.998);
+          reflCol = texture2D(uReflTex, projUv).rgb;
+        }
+        vec3 col = mix(baseCol, reflCol, clamp(0.18 + fresnel * 0.72, 0.0, 0.88));
+
+        // Crisp sun specular shimmer
+        vec3 H = normalize(uSunDir + V);
+        float spec = pow(max(dot(N, H), 0.0), 80.0);
+        col += uSunColor * spec * 1.45;
+
+        // Shoreline animated foam!
+        float foam = smoothstep(5.5, 0.2, shoreDist) * (0.55 + 0.45 * sin(uTime * 2.8 + vWorldPos.z * 0.25));
+        col = mix(col, vec3(0.95, 0.98, 1.0), foam * 0.75);
+
+        gl_FragColor = vec4(col, 0.92);
+      }
+    `
+  });
+  const seaGeo = new THREE.PlaneGeometry(180, WORLD_HALF_Z * 2.1, 44, 52);
+  seaGeo.rotateX(-Math.PI / 2);
+  const seaMesh = new THREE.Mesh(seaGeo, waterMat);
+  seaMesh.position.set(-148, SEA_Y, 0);
+  scene.add(seaMesh);
+
+  // =========================================================================
+  // 5. VOLUMETRIC FOG MIST SHEETS & GOLDEN GOD RAYS
+  // =========================================================================
+  const mistGroup = new THREE.Group();
+  for (let i = 0; i < 10; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(80, 56), new THREE.MeshBasicMaterial({ map: mistTex, transparent: true, opacity: 0.24, depthWrite: false, side: THREE.DoubleSide }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(-72 + (i % 3) * 65, 2.2 + (i % 2) * 2.6, -110 + i * 24);
+    mistGroup.add(m);
+  }
+  scene.add(mistGroup);
+
+  const rayTex = (() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, 'rgba(255,216,130,0)');
+    gr.addColorStop(0.28, 'rgba(255,216,130,0.45)');
+    gr.addColorStop(0.75, 'rgba(255,190,100,0.18)');
+    gr.addColorStop(1, 'rgba(255,190,100,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const raysGroup = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const ray = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.5, 18, 95, 12, 1, true),
+      new THREE.MeshBasicMaterial({ map: rayTex, color: 0xffd07a, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })
+    );
+    ray.position.set(-45 + i * 32, 34, -18 + (i % 2) * 32);
+    ray.rotation.z = -0.58; ray.rotation.x = 0.22;
+    raysGroup.add(ray);
+  }
+  scene.add(raysGroup);
+
+  // === WOODEN PIER WITH GLOWING LANTERN POSTS (reflected in Red Sea!) ===
+  const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.88 });
+  const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2110, roughness: 0.95 });
   const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(PIER.xMax - PIER.xMin, 0.55, PIER.zMax - PIER.zMin), woodMat);
   pierDeck.position.set((PIER.xMin + PIER.xMax)/2, PIER.y - 0.25, 0);
-  pierDeck.castShadow = true; pierDeck.receiveShadow = true;
-  scene.add(pierDeck);
-  for (let px = PIER.xMin + 2; px <= PIER.xMax - 2; px += 9) {
+  pierDeck.castShadow = true; pierDeck.receiveShadow = true; scene.add(pierDeck);
+
+  const emissiveHalos = [], windowMats = [], fireLights = [], fireMeshes = [];
+  for (let px = PIER.xMin + 3; px <= PIER.xMax - 3; px += 12) {
     for (const pz of [PIER.zMin + 0.6, PIER.zMax - 0.6]) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 5.8, 7), darkWoodMat);
-      post.position.set(px, PIER.y - 1.2, pz); post.castShadow = true; scene.add(post);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 6.2, 7), darkWoodMat);
+      post.position.set(px, PIER.y - 0.6, pz); post.castShadow = true; scene.add(post);
+      // Glowing Emissive Lantern on every second post!
+      if ((Math.abs(px) % 24) < 12) {
+        const lmp = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 0.62), new THREE.MeshBasicMaterial({ color: 0xffe494 }));
+        lmp.position.set(px, PIER.y + 2.8, pz); scene.add(lmp);
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowHaloTex, color: 0xffaa44, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false }));
+        halo.scale.set(7.5, 7.5, 1); halo.position.copy(lmp.position); scene.add(halo);
+        emissiveHalos.push(halo);
+        const pl = new THREE.PointLight(0xff9c33, 2.2, 22, 1.4);
+        pl.position.set(px, PIER.y + 3.0, pz); scene.add(pl); fireLights.push(pl);
+      }
     }
   }
 
-  // === STATIC COLLIDERS ===
-  const boxColliders = []; // { x, z, hx, hz }
-  const cylColliders = []; // { x, z, r }
+  // === BUILDINGS, STALLS, TENTS & GLOWING WINDOWS ===
+  const boxColliders = [], cylColliders = [];
+  const mudMat = new THREE.MeshStandardMaterial({ map: mudTex, roughness: 0.93 });
+  const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.9 });
+  // Subsurface scattering feel on woven tents via warm emissive bounce
+  const tentMat = new THREE.MeshStandardMaterial({ map: tentTex, emissive: 0x3b1808, emissiveIntensity: 0.16, roughness: 0.96, side: THREE.DoubleSide });
 
-  // === OASIS WELL ===
-  {
-    const wy = groundY(WELL.x, WELL.z);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.35, 16), new THREE.MeshStandardMaterial({ color: 0x9b8064, roughness: 0.95 }));
-    rim.position.set(WELL.x, wy + 0.5, WELL.z); rim.castShadow = true; rim.receiveShadow = true; scene.add(rim);
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 16), new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.5, roughness: 0.1 }));
-    water.position.set(WELL.x, wy + 0.52, WELL.z); scene.add(water);
-    // Wooden crossbeam & bucket rope
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.5, 0.45), darkWoodMat); p1.position.set(WELL.x - 4, wy + 2.2, WELL.z); scene.add(p1);
-    const p2 = p1.clone(); p2.position.x = WELL.x + 4; scene.add(p2);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.4, 0.4), darkWoodMat); bar.position.set(WELL.x, wy + 4.3, WELL.z); scene.add(bar);
-    cylColliders.push({ x: WELL.x, z: WELL.z, r: 4.5 });
-  }
-
-  // === BUILD MUDBRICK HOUSES, STALLS & BEDOUIN TENTS ===
-  const mudMat = new THREE.MeshStandardMaterial({ color: 0xc89a6a, roughness: 0.95 });
-  const stoneMat = new THREE.MeshStandardMaterial({ color: 0xa6744c, roughness: 0.92 });
-  const tentMat = new THREE.MeshStandardMaterial({ color: 0x2d211b, roughness: 0.98, side: THREE.DoubleSide });
-
-  function addHouse(x, z, w, d, h, isStone=false) {
-    const gy = terrainHeight(x, z);
-    const g = new THREE.Group();
-    g.position.set(x, gy, z);
+  function addHouse(x, z, w, d, h, isStone = false) {
+    const gy = terrainHeight(x, z), g = new THREE.Group(); g.position.set(x, gy, z);
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), isStone ? stoneMat : mudMat);
     body.position.y = h / 2; body.castShadow = true; body.receiveShadow = true; g.add(body);
-    // Parapet trim
     const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.5, 0.7, d + 0.5), isStone ? mudMat : stoneMat);
     top.position.y = h + 0.25; top.castShadow = true; g.add(top);
-    // Dark doorway
-    const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.1, 0.3), darkWoodMat);
-    door.position.set(0, 1.55, d / 2 + 0.05); g.add(door);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.0, 0.3), darkWoodMat);
+    door.position.set(0, 1.5, d/2 + 0.05); g.add(door);
+    // Warm Emissive Windows on sides (glow beautifully at sunset & night!)
+    const wm = new THREE.MeshBasicMaterial({ color: 0xffc864 });
+    windowMats.push(wm);
+    for (const wx of [-w*0.28, w*0.28]) {
+      const wn = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.5), wm);
+      wn.position.set(wx, h*0.62, d/2 + 0.08); g.add(wn);
+      const wn2 = wn.clone(); wn2.position.z = -d/2 - 0.08; wn2.rotation.y = Math.PI; g.add(wn2);
+    }
     scene.add(g);
     boxColliders.push({ x, z, hx: w/2 + 0.4, hz: d/2 + 0.4 });
   }
-
-  function addStall(x, z, color) {
-    const gy = terrainHeight(x, z);
-    const g = new THREE.Group(); g.position.set(x, gy, z);
-    const aw = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 4.4), new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  function addStall(x, z, color, isShop = false) {
+    const gy = terrainHeight(x, z), g = new THREE.Group(); g.position.set(x, gy, z);
+    const aw = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 4.4), new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.14, roughness: 0.85 }));
     aw.position.y = 3.8; aw.rotation.x = 0.14; aw.castShadow = true; g.add(aw);
     for (const [px, pz] of [[-3.2,-1.8],[3.2,-1.8],[-3.2,1.8],[3.2,1.8]]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.0, 6), darkWoodMat);
-      p.position.set(px, 1.9, pz); g.add(p);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 4.0, 6), darkWoodMat); p.position.set(px, 1.9, pz); g.add(p);
     }
     const table = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.2, 1.9), woodMat);
     table.position.set(0, 0.6, 0); table.castShadow = true; g.add(table);
-    scene.add(g);
-    boxColliders.push({ x, z, hx: 3.1, hz: 1.5 });
+    if (isShop) {
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowHaloTex, color: 0x4ade80, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.scale.set(6, 6, 1); halo.position.set(0, 5.2, 0); g.add(halo);
+    }
+    scene.add(g); boxColliders.push({ x, z, hx: 3.1, hz: 1.5 });
+  }
+  function addTent(x, z, w=12, d=7.5, rot=0) {
+    const gy = terrainHeight(x, z), g = new THREE.Group(); g.position.set(x, gy, z); g.rotation.y = rot;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.68, 5.4, 4), tentMat);
+    roof.rotation.y = Math.PI / 4; roof.scale.set(w/10, 1, d/10); roof.position.y = 2.6; roof.castShadow = true; roof.receiveShadow = true; g.add(roof);
+    scene.add(g); boxColliders.push({ x, z, hx: w*0.42, hz: d*0.42 });
   }
 
-  function addTent(x, z, w=11, d=7, rot=0) {
-    const gy = terrainHeight(x, z);
-    const g = new THREE.Group(); g.position.set(x, gy, z); g.rotation.y = rot;
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*0.66, 5.2, 4), tentMat);
-    roof.rotation.y = Math.PI / 4; roof.scale.set(w/10, 1, d/10);
-    roof.position.y = 2.6; roof.castShadow = true; roof.receiveShadow = true; g.add(roof);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(w*0.86, 0.55, d*0.86), new THREE.MeshStandardMaterial({ color: 0xb45309 }));
-    stripe.position.y = 0.65; g.add(stripe);
-    scene.add(g);
-    boxColliders.push({ x, z, hx: w*0.42, hz: d*0.42 });
-  }
-
-  // Port warehouses
   addHouse(-44, -18, 12, 9, 6.5, true);
   addHouse(-44, 19, 13, 9.5, 6.8, true);
   addHouse(-27, 21, 9.5, 8, 5.6, false);
-  // Market town
   addHouse(-2, -23, 12, 8.5, 6.0, false);
   addHouse(22, -25, 11.5, 8.5, 6.4, false);
   addHouse(38, -22, 9.5, 7.5, 5.8, false);
   addHouse(-2, 24, 12, 9, 6.2, false);
   addHouse(25, 24, 11, 8.5, 5.9, false);
-  // Colorful spice stalls
-  addStall(-14, -11, 0x9f2a2a);
-  addStall(-14, 11, 0x1e6b6b);
+  addStall(SHOP.x, SHOP.z, 0x15803d, true); // Market Upgrade Shop!
+  addStall(-14, 11, 0x9f2a2a);
   addStall(35, -9, 0xc27821);
   addStall(35, 10, 0x6b21a8);
-  // Tribal camps (North & South)
-  addTent(18, -62, 13, 8, 0.15);
-  addTent(42, -70, 14, 9, -0.2);
-  addTent(64, -58, 11, 7, 0.35);
-  addTent(22, 62, 13, 8, -0.1);
-  addTent(46, 68, 14, 9, 0.25);
-  addTent(68, 56, 11, 7, -0.3);
-  // Eastern watchtower & cave mouth
+  addTent(18, -62, 13, 8, 0.15); addTent(42, -70, 14, 9, -0.2); addTent(64, -58, 11, 7, 0.35);
+  addTent(22, 62, 13, 8, -0.1); addTent(46, 68, 14, 9, 0.25); addTent(68, 56, 11, 7, -0.3);
   addHouse(84, 8, 8.5, 8.5, 9.5, true);
-  const caveArch = new THREE.Mesh(new THREE.TorusGeometry(6.5, 2.2, 8, 14, Math.PI), new THREE.MeshStandardMaterial({ color: 0x6c3621, flatShading: true }));
-  caveArch.position.set(CAVE.x, terrainHeight(CAVE.x, CAVE.z) + 1.5, CAVE.z); caveArch.rotation.y = Math.PI / 2; scene.add(caveArch);
-  const caveDark = new THREE.Mesh(new THREE.CircleGeometry(5.6, 12), new THREE.MeshBasicMaterial({ color: 0x120804 }));
-  caveDark.position.set(CAVE.x + 1.2, terrainHeight(CAVE.x, CAVE.z) + 2.5, CAVE.z); caveDark.rotation.y = -Math.PI / 2; scene.add(caveDark);
 
-  // === SWAYING 3D DATE PALM TREES ===
+  // Oasis Well
+  {
+    const wy = groundY(WELL.x, WELL.z);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 1.35, 16), stoneMat);
+    rim.position.set(WELL.x, wy + 0.5, WELL.z); rim.castShadow = true; rim.receiveShadow = true; scene.add(rim);
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 1.4, 16), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    water.position.set(WELL.x, wy + 0.55, WELL.z); scene.add(water);
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowHaloTex, color: 0x38bdf8, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    halo.scale.set(11, 11, 1); halo.position.set(WELL.x, wy + 1.2, WELL.z); scene.add(halo);
+    cylColliders.push({ x: WELL.x, z: WELL.z, r: 4.5 });
+  }
+
+  // Cave mouth
+  const caveArch = new THREE.Mesh(new THREE.TorusGeometry(6.8, 2.3, 8, 16, Math.PI), new THREE.MeshStandardMaterial({ color: 0x6c3621, flatShading: true }));
+  caveArch.position.set(CAVE.x, terrainHeight(CAVE.x, CAVE.z) + 1.5, CAVE.z); caveArch.rotation.y = Math.PI / 2; scene.add(caveArch);
+  const caveDark = new THREE.Mesh(new THREE.CircleGeometry(5.8, 12), new THREE.MeshBasicMaterial({ color: 0x100703 }));
+  caveDark.position.set(CAVE.x + 1.3, terrainHeight(CAVE.x, CAVE.z) + 2.5, CAVE.z); caveDark.rotation.y = -Math.PI / 2; scene.add(caveDark);
+
+  // === ALPHA-CUT PALM TREES WITH SUBSURFACE SCATTERING GLOW ===
   const palms = [];
-  const palmSpots = [
-    [2, -8], [5, 12], [24, -10], [26, 12], [14, 15], [10, -14],
-    [-25, -16], [-24, 13], [-48, -36], [-46, 38],
-    [10, -52], [52, -52], [36, 52], [56, 50], [74, -14]
-  ];
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x70492b, roughness: 0.96 });
-  const frondMat = new THREE.MeshStandardMaterial({ color: 0x3b7a32, roughness: 0.8, side: THREE.DoubleSide });
+  const palmSpots = [[2,-8],[5,12],[24,-10],[26,12],[14,15],[10,-14],[-25,-16],[-24,13],[-48,-36],[-46,38],[10,-52],[52,-52],[36,52],[56,50],[74,-14]];
+  const trunkMat = new THREE.MeshStandardMaterial({ map: woodTex, color: 0x8b623c, roughness: 0.96 });
+  // Subsurface scattering feel on backlit palm fronds!
+  const frondMat = new THREE.MeshStandardMaterial({
+    map: palmFrondTex, alphaTest: 0.4, side: THREE.DoubleSide,
+    emissive: 0x5c7a24, emissiveIntensity: 0.24, roughness: 0.72
+  });
   palmSpots.forEach(([px, pz], idx) => {
-    const gy = terrainHeight(px, pz);
-    const g = new THREE.Group(); g.position.set(px, gy, pz);
+    const gy = terrainHeight(px, pz), g = new THREE.Group(); g.position.set(px, gy, pz);
     const h = 9.5 + (idx % 3) * 2.2;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.72, h, 7), trunkMat);
-    trunk.position.y = h / 2; trunk.rotation.z = (idx % 2 === 0 ? 1 : -1) * 0.08;
-    trunk.castShadow = true; g.add(trunk);
-    const crown = new THREE.Group(); crown.position.set(trunk.rotation.z * h * 0.5, h, 0);
-    for (let f = 0; f < 7; f++) {
-      const fr = new THREE.Mesh(new THREE.ConeGeometry(1.15, 5.8, 4), frondMat);
-      fr.scale.set(1, 1, 0.16); fr.rotation.z = -1.25; fr.position.set(2.5, -0.4, 0);
-      const piv = new THREE.Group(); piv.rotation.y = (f * Math.PI * 2) / 7; piv.add(fr);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.72, h, 7), trunkMat);
+    trunk.position.y = h/2; trunk.rotation.z = (idx%2===0?1:-1)*0.08; trunk.castShadow = true; g.add(trunk);
+    const crown = new THREE.Group(); crown.position.set(trunk.rotation.z*h*0.5, h, 0);
+    for (let f = 0; f < 8; f++) {
+      const fr = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.0), frondMat);
+      fr.position.set(3.1, -0.3, 0); fr.rotation.x = Math.PI / 2 - 0.35; fr.rotation.y = -0.2;
+      const piv = new THREE.Group(); piv.rotation.y = (f * Math.PI * 2) / 8; piv.add(fr);
       crown.add(piv);
     }
     g.add(crown); scene.add(g);
@@ -637,782 +1034,853 @@
     cylColliders.push({ x: px, z: pz, r: 1.0 });
   });
 
-  // === CAMPFIRES (dynamic point lights at dusk/night!) ===
-  const fireMeshes = [], fireLights = [];
-  const fireSpots = [[14, -12], [32, -62], [34, 62], [-34, 0], [CAVE.x - 14, CAVE.z + 5]];
-  fireSpots.forEach(([fx, fz], i) => {
-    const gy = terrainHeight(fx, fz);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.3, 0.4, 8), darkWoodMat);
-    base.position.set(fx, gy + 0.2, fz); scene.add(base);
-    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.85, 2.2, 6), new THREE.MeshBasicMaterial({ color: 0xff8c1a }));
-    flame.position.set(fx, gy + 1.2, fz); scene.add(flame);
-    fireMeshes.push({ mesh: flame, baseY: gy + 1.2, phase: i * 1.7 });
-    const pl = new THREE.PointLight(0xff8e33, 1.5, 34, 1.5);
-    pl.position.set(fx, gy + 2.8, fz); scene.add(pl);
-    fireLights.push(pl);
-  });
+  // =========================================================================
+  // 6. GPU INSTANCING: Desert Scrub Bushes, Oasis Grass & Sinai Pebbles!
+  // =========================================================================
+  {
+    const bushGeo = new THREE.PlaneGeometry(3.2, 2.8);
+    const bushMat = new THREE.MeshStandardMaterial({ map: bushTex, alphaTest: 0.4, side: THREE.DoubleSide, emissive: 0x455c1c, emissiveIntensity: 0.14 });
+    const count = 170;
+    const bushInst = new THREE.InstancedMesh(bushGeo, bushMat, count);
+    const dummy = new THREE.Object3D();
+    let placed = 0;
+    for (let i = 0; i < 400 && placed < count; i++) {
+      const x = -54 + Math.random() * 145, z = -125 + Math.random() * 250;
+      if (x < shoreX(z) + 4 || Math.abs(z) < 7) continue;
+      if (boxColliders.some(b => Math.abs(x - b.x) < b.hx + 2 && Math.abs(z - b.z) < b.hz + 2)) continue;
+      const sc = 0.7 + Math.random() * 0.9;
+      dummy.position.set(x, terrainHeight(x, z) + 1.0 * sc, z);
+      dummy.rotation.set(0, Math.random() * Math.PI, 0);
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      bushInst.setMatrixAt(placed++, dummy.matrix);
+    }
+    bushInst.count = placed;
+    bushInst.instanceMatrix.needsUpdate = true;
+    scene.add(bushInst);
 
-  // === ROCKS ALONG FOOTHILLS ===
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x995136, roughness: 0.95, flatShading: true });
-  for (let i = 0; i < 24; i++) {
-    const rx = 68 + Math.sin(i * 4.7) * 26 + 18;
-    const rz = -110 + i * 9.5;
-    if (Math.hypot(rx - CAVE.x, rz - CAVE.z) < 20) continue;
-    const r = 2.6 + (i % 4) * 1.2;
-    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), rockMat);
-    rock.position.set(rx, terrainHeight(rx, rz) + r * 0.4, rz);
-    rock.rotation.set(i, i * 0.7, 0); rock.castShadow = true; rock.receiveShadow = true; scene.add(rock);
-    cylColliders.push({ x: rx, z: rz, r: r * 0.85 });
+    // Instanced Sinai pebbles & boulders
+    const rockInst = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1.1, 0),
+      new THREE.MeshStandardMaterial({ color: 0x995338, roughness: 0.95, flatShading: true }),
+      130
+    );
+    let rp = 0;
+    for (let i = 0; i < 200 && rp < 130; i++) {
+      const x = -50 + Math.random() * 175, z = -135 + Math.random() * 270;
+      if (x < shoreX(z) + 2 || Math.abs(z) < 6) continue;
+      const sc = 0.45 + Math.random() * 1.45;
+      dummy.position.set(x, terrainHeight(x, z) + sc * 0.3, z);
+      dummy.rotation.set(Math.random()*3, Math.random()*3, 0);
+      dummy.scale.set(sc, sc * 0.7, sc);
+      dummy.updateMatrix();
+      rockInst.setMatrixAt(rp++, dummy.matrix);
+    }
+    rockInst.count = rp; rockInst.instanceMatrix.needsUpdate = true; rockInst.receiveShadow = true;
+    scene.add(rockInst);
   }
 
-  // === 3D MODEL BUILDERS ===
+  // Campfires with Bloom Halo!
+  [[14,-12],[32,-62],[34,62],[-34,0],[CAVE.x-14,CAVE.z+5]].forEach(([fx,fz],i)=>{
+    const gy = terrainHeight(fx, fz);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,0.4,8), darkWoodMat); base.position.set(fx,gy+0.2,fz); scene.add(base);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.85,2.4,6), new THREE.MeshBasicMaterial({ color: 0xff9f2e })); fl.position.set(fx,gy+1.2,fz); scene.add(fl);
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowHaloTex, color: 0xff8c22, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }));
+    h.scale.set(9, 9, 1); h.position.set(fx, gy + 1.8, fz); scene.add(h); emissiveHalos.push(h);
+    const pl = new THREE.PointLight(0xff8e33, 2.2, 32, 1.4); pl.position.set(fx, gy+2.8, fz); scene.add(pl); fireLights.push(pl);
+    fireMeshes.push({ mesh: fl, phase: i*1.7 });
+  });
+
+  // Floating Golden Dust Motes / Fireflies
+  const dustGeo = new THREE.BufferGeometry();
+  const dArr = new Float32Array(90 * 3);
+  for (let i = 0; i < 90; i++) { dArr[i*3] = (Math.random()-0.5)*150; dArr[i*3+1] = 2 + Math.random()*14; dArr[i*3+2] = (Math.random()-0.5)*140; }
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dArr, 3));
+  const dustPts = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: glowHaloTex, color: 0xffdd88, size: 1.6, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false }));
+  scene.add(dustPts);
+
+  // === 3D MODELS ===
   function buildHumanMesh(robeHex, headHex, isPlayer = false) {
     const g = new THREE.Group();
-    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 2.1, 8), new THREE.MeshStandardMaterial({ color: robeHex, roughness: 0.85 }));
+    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 2.1, 8), new THREE.MeshStandardMaterial({ color: robeHex, roughness: 0.84 }));
     robe.position.y = 1.45; robe.castShadow = true; g.add(robe);
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 0.65), new THREE.MeshStandardMaterial({ color: isPlayer ? 0xd9a45b : robeHex, roughness: 0.7 }));
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 0.65), new THREE.MeshStandardMaterial({ color: isPlayer?0xd9a45b:robeHex, roughness: 0.68 }));
     torso.position.y = 2.05; torso.castShadow = true; g.add(torso);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 10), new THREE.MeshStandardMaterial({ color: 0xc58c63 }));
     head.position.y = 2.95; head.castShadow = true; g.add(head);
     const ghutra = new THREE.Mesh(new THREE.SphereGeometry(0.51, 10, 8, 0, Math.PI*2, 0, Math.PI*0.72), new THREE.MeshStandardMaterial({ color: headHex }));
     ghutra.position.set(0, 3.05, -0.04); g.add(ghutra);
     const agal = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.06, 6, 14), new THREE.MeshBasicMaterial({ color: 0x1a1410 }));
-    agal.position.y = 3.22; agal.rotation.x = Math.PI / 2; g.add(agal);
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.9, 0.34), darkWoodMat); legL.position.set(-0.26, 0.45, 0); g.add(legL);
+    agal.position.y = 3.22; agal.rotation.x = Math.PI/2; g.add(agal);
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.32,0.9,0.34), darkWoodMat); legL.position.set(-0.26,0.45,0); g.add(legL);
     const legR = legL.clone(); legR.position.x = 0.26; g.add(legR);
-    // Scimitar sword arm (player, raiders & guards only)
     const swordArm = new THREE.Group(); swordArm.position.set(0.75, 2.25, 0.15);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 2.3), new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.32 }));
-    blade.position.set(0, 0.1, 1.15); swordArm.add(blade);
-    g.add(swordArm);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, 2.4), new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.45, roughness: 0.28 }));
+    blade.position.set(0, 0.1, 1.2); swordArm.add(blade); g.add(swordArm);
     g.userData = { legL, legR, swordArm, blade };
     return g;
   }
-
   function buildAnimalMesh(type, colorHex) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.88 });
-    const isCamel = type === 'camel';
-    const body = new THREE.Mesh(new THREE.BoxGeometry(isCamel ? 1.5 : 1.35, isCamel ? 1.35 : 1.15, isCamel ? 3.5 : 3.2), mat);
-    body.position.y = isCamel ? 2.15 : 1.75; body.castShadow = true; g.add(body);
-    if (isCamel) {
-      const hump = new THREE.Mesh(new THREE.SphereGeometry(0.78, 8, 8), mat);
-      hump.position.set(0, 2.95, 0); hump.scale.set(0.85, 0.95, 1.1); g.add(hump);
-    }
-    const saddle = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.25, 1.45), new THREE.MeshStandardMaterial({ color: 0x9f2a2a }));
-    saddle.position.set(0, isCamel ? 2.9 : 2.38, -0.1); g.add(saddle);
-    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.62, isCamel ? 2.2 : 1.45, 0.72), mat);
-    neck.position.set(0, isCamel ? 3.1 : 2.55, isCamel ? 1.75 : 1.55); neck.rotation.x = 0.45; neck.castShadow = true; g.add(neck);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.58, 1.15), mat);
-    head.position.set(0, isCamel ? 4.05 : 3.2, isCamel ? 2.35 : 2.15); head.castShadow = true; g.add(head);
+    const g = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.85 }), isC = type==='camel';
+    const body = new THREE.Mesh(new THREE.BoxGeometry(isC?1.5:1.35, isC?1.35:1.15, isC?3.5:3.2), mat); body.position.y = isC?2.15:1.75; body.castShadow = true; g.add(body);
+    if (isC) { const h = new THREE.Mesh(new THREE.SphereGeometry(0.78,8,8), mat); h.position.set(0,2.95,0); h.scale.set(0.85,0.95,1.1); g.add(h); }
+    const sad = new THREE.Mesh(new THREE.BoxGeometry(1.58,0.25,1.45), new THREE.MeshStandardMaterial({ color: 0x9f2a2a })); sad.position.set(0,isC?2.9:2.38,-0.1); g.add(sad);
+    const neck = new THREE.Mesh(new THREE.BoxGeometry(0.62,isC?2.2:1.45,0.72), mat); neck.position.set(0,isC?3.1:2.55,isC?1.75:1.55); neck.rotation.x = 0.45; neck.castShadow = true; g.add(neck);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.58,0.58,1.15), mat); head.position.set(0,isC?4.05:3.2,isC?2.35:2.15); head.castShadow = true; g.add(head);
     const legs = [];
-    for (const [lx, lz] of [[-0.5,1.1],[0.5,1.1],[-0.5,-1.1],[0.5,-1.1]]) {
-      const l = new THREE.Mesh(new THREE.BoxGeometry(0.32, isCamel ? 1.8 : 1.35, 0.34), mat);
-      l.position.set(lx, isCamel ? 0.9 : 0.68, lz); l.castShadow = true; g.add(l); legs.push(l);
-    }
-    g.userData = { legs };
-    return g;
+    for (const [lx,lz] of [[-0.5,1.1],[0.5,1.1],[-0.5,-1.1],[0.5,-1.1]]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.32,isC?1.8:1.35,0.34), mat); l.position.set(lx,isC?0.9:0.68,lz); l.castShadow = true; g.add(l); legs.push(l); }
+    g.userData = { legs }; return g;
   }
-
   function buildBoatMesh() {
     const g = new THREE.Group();
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.25, 9.2), woodMat);
-    hull.position.y = 0.5; hull.castShadow = true; g.add(hull);
-    const bow = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 4), woodMat);
-    bow.rotation.x = Math.PI / 2; bow.rotation.z = Math.PI / 4; bow.scale.set(1, 1, 0.52);
-    bow.position.set(0, 0.6, 5.4); g.add(bow);
-    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 8.8, 7), darkWoodMat);
-    mast.position.set(0, 4.6, 0.5); mast.castShadow = true; g.add(mast);
-    const sail = new THREE.Mesh(new THREE.ConeGeometry(3.6, 7.6, 3), new THREE.MeshStandardMaterial({ color: 0xf9eed7, side: THREE.DoubleSide }));
-    sail.position.set(0, 5.0, -0.5); sail.scale.set(0.12, 1, 1); sail.rotation.x = 0.16; sail.castShadow = true; g.add(sail);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4,1.25,9.2), woodMat); hull.position.y = 0.5; hull.castShadow = true; g.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(2.4,3.2,4), woodMat); bow.rotation.x = Math.PI/2; bow.rotation.z = Math.PI/4; bow.scale.set(1,1,0.52); bow.position.set(0,0.6,5.4); g.add(bow);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.24,8.8,7), darkWoodMat); mast.position.set(0,4.6,0.5); mast.castShadow = true; g.add(mast);
+    const sail = new THREE.Mesh(new THREE.ConeGeometry(3.6,7.6,3), new THREE.MeshStandardMaterial({ color: 0xf9eed7, emissive: 0x3b2814, emissiveIntensity: 0.14, side: THREE.DoubleSide }));
+    sail.position.set(0,5.0,-0.5); sail.scale.set(0.12,1,1); sail.rotation.x = 0.16; sail.castShadow = true; g.add(sail);
     return g;
   }
 
   // === ENTITIES ===
   const player = {
-    x: -24, z: 0, yaw: Math.PI / 2, vx: 0, vz: 0,
-    hp: 100, maxHp: 100, stamina: 100, dinars: 150, respect: 0,
-    wanted: 0, wantedHeat: 0, evadeTimer: 0,
-    mount: null, swordCd: 0, swordAnim: 0, bowCd: 0, hurtFlash: 0,
-    walkPhase: 0, hasTreasure: false,
+    x: -24, z: 0, yOff: 0, vy: 0, onGround: true, yaw: -Math.PI/2, vx: 0, vz: 0,
+    hp: 100, maxHp: 100, stamina: 100, dinars: 200, respect: 0,
+    swordLv: 1, bowLv: 1, wanted: 0, wantedHeat: 0, evadeTimer: 0,
+    mount: null, swordCd: 0, swordAnim: 0, bowCd: 0, hurtFlash: 0, walkPhase: 0, hasTreasure: false,
     mesh: buildHumanMesh(0x1b4d63, 0xf8ebd0, true)
   };
   scene.add(player.mesh);
 
-  // Glowing 3D sword slash ribbon arc
-  const slashArc = new THREE.Mesh(
-    new THREE.TorusGeometry(3.1, 0.18, 6, 18, Math.PI * 0.9),
-    new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0 })
-  );
-  slashArc.rotation.x = Math.PI / 2;
-  slashArc.position.y = 2.0;
-  scene.add(slashArc);
+  const slashArc = new THREE.Mesh(new THREE.TorusGeometry(3.1, 0.18, 6, 18, Math.PI*0.9), new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0 }));
+  slashArc.rotation.x = Math.PI/2; scene.add(slashArc);
 
   const mounts = [
-    { type: 'horse', x: -12, z: -2, yaw: 1.5, speed: 29, mesh: buildAnimalMesh('horse', 0x7c4426) },
-    { type: 'horse', x: 24, z: -50, yaw: 0.4, speed: 30, mesh: buildAnimalMesh('horse', 0xebe3d5) },
-    { type: 'horse', x: 30, z: 54, yaw: 2.5, speed: 30, mesh: buildAnimalMesh('horse', 0x2b1f1a) },
-    { type: 'camel', x: 4, z: 6, yaw: 1.1, speed: 22, mesh: buildAnimalMesh('camel', 0xc69354) },
-    { type: 'camel', x: -42, z: 6, yaw: 1.5, speed: 22, mesh: buildAnimalMesh('camel', 0xb68044) },
-    { type: 'camel', x: 76, z: -4, yaw: -1.5, speed: 23, mesh: buildAnimalMesh('camel', 0xd2a062) },
-    { type: 'boat', x: -115, z: -2, yaw: 0, speed: 24, mesh: buildBoatMesh() },
-    { type: 'boat', x: -116, z: 16, yaw: Math.PI, speed: 24, mesh: buildBoatMesh() }
+    { type: 'horse', x: -12, z: -2, yaw: 1.5, speed: 30, mesh: buildAnimalMesh('horse', 0x7c4426) },
+    { type: 'horse', x: 24, z: -50, yaw: 0.4, speed: 31, mesh: buildAnimalMesh('horse', 0xebe3d5) },
+    { type: 'horse', x: 30, z: 54, yaw: 2.5, speed: 31, mesh: buildAnimalMesh('horse', 0x2b1f1a) },
+    { type: 'camel', x: 4, z: 6, yaw: 1.1, speed: 23, mesh: buildAnimalMesh('camel', 0xc69354) },
+    { type: 'camel', x: -42, z: 6, yaw: 1.5, speed: 23, mesh: buildAnimalMesh('camel', 0xb68044) },
+    { type: 'camel', x: 76, z: -4, yaw: -1.5, speed: 24, mesh: buildAnimalMesh('camel', 0xd2a062) },
+    { type: 'boat', x: -115, z: -2, yaw: 0, speed: 25, mesh: buildBoatMesh() },
+    { type: 'boat', x: -116, z: 16, yaw: Math.PI, speed: 25, mesh: buildBoatMesh() }
   ];
-  mounts.forEach(m => {
-    m.mesh.position.set(m.x, m.type === 'boat' ? SEA_Y + 0.1 : terrainHeight(m.x, m.z), m.z);
-    m.mesh.rotation.y = m.yaw;
-    scene.add(m.mesh);
-  });
+  mounts.forEach(m => { m.mesh.position.set(m.x, m.type==='boat'?SEA_Y+0.1:terrainHeight(m.x,m.z), m.z); m.mesh.rotation.y = m.yaw; scene.add(m.mesh); });
 
-  // Caravan (3 linked camels patrolling the road)
-  const CARAVAN_WP = [
-    { x: -34, z: 0 }, { x: 14, z: 0 }, { x: 64, z: -4 },
-    { x: 68, z: -40 }, { x: 28, z: -46 }, { x: -24, z: -34 }, { x: -34, z: 0 }
-  ];
+  const CARAVAN_WP = [{x:-34,z:0},{x:14,z:0},{x:64,z:-4},{x:68,z:-40},{x:28,z:-46},{x:-24,z:-34},{x:-34,z:0}];
   const caravan = { x: -10, z: -4, yaw: 1.5, wp: 1, hp: 140, maxHp: 140, alive: true, respawn: 0, meshes: [] };
   for (let i = 0; i < 3; i++) {
     const cm = buildAnimalMesh('camel', 0xc99658);
-    const pack = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 1.3), new THREE.MeshStandardMaterial({ color: i===0?0xb91c1c:i===1?0x0f766e:0xa16207 }));
-    pack.position.set(0, 3.1, -0.1); cm.add(pack);
-    scene.add(cm); caravan.meshes.push(cm);
+    const pack = new THREE.Mesh(new THREE.BoxGeometry(2.1,0.9,1.3), new THREE.MeshStandardMaterial({ color: i===0?0xb91c1c:i===1?0x0f766e:0xa16207 }));
+    pack.position.set(0,3.1,-0.1); cm.add(pack); scene.add(cm); caravan.meshes.push(cm);
   }
 
-  // NPCs (civilians, raiders, and spawned chasers)
   const npcs = [];
   function spawnNpc(x, z, role, colorHex, mounted = false) {
-    const mesh = buildHumanMesh(colorHex, role === 'guard' || role === 'cavalry' ? 0xfee2e2 : 0xf2e2c4, false);
+    const mesh = buildHumanMesh(colorHex, role==='guard'||role==='cavalry'?0xfee2e2:0xf2e2c4, false);
     if (role === 'civilian' && mesh.userData.blade) mesh.userData.blade.visible = false;
-    let horse = null;
-    if (mounted) { horse = buildAnimalMesh('horse', 0x451a12); scene.add(horse); }
+    let horse = null; if (mounted) { horse = buildAnimalMesh('horse', 0x451a12); scene.add(horse); }
     scene.add(mesh);
-    npcs.push({ x, z, homeX: x, homeZ: z, yaw: Math.random()*6.28, role, hp: role==='cavalry'?90:role==='raider'?65:45, speed: role==='cavalry'?21:role==='guard'?12.5:role==='raider'?10.5:5.5, atkCd: 0, timer: 0, state: 'idle', walkPhase: 0, mounted, mesh, horse });
+    npcs.push({ x, z, homeX: x, homeZ: z, yaw: Math.random()*6.28, role, hp: role==='cavalry'?95:role==='raider'?68:45, speed: role==='cavalry'?21:role==='guard'?12.5:role==='raider'?10.5:5.5, atkCd: 0, timer: 0, state: 'idle', walkPhase: 0, mounted, mesh, horse });
   }
-  const civSpots = [[-6,6],[18,-8],[28,8],[-36,-6],[12,-46],[38,-56],[26,48],[52,52]];
-  civSpots.forEach(([x,z],i) => spawnNpc(x, z, 'civilian', [0xb45309,0x1d6f72,0x7c2d12,0x5b3a6e][i%4]));
-  // Cave raiders
-  [[CAVE.x-12,CAVE.z-7],[CAVE.x-18,CAVE.z+2],[CAVE.x-12,CAVE.z+9]].forEach(([x,z]) => spawnNpc(x, z, 'raider', 0x450a0a));
+  [[-6,6],[18,-8],[28,8],[-36,-6],[12,-46],[38,-56],[26,48],[52,52]].forEach(([x,z],i)=>spawnNpc(x,z,'civilian',[0xb45309,0x1d6f72,0x7c2d12,0x5b3a6e][i%4]));
+  [[CAVE.x-12,CAVE.z-7],[CAVE.x-18,CAVE.z+2],[CAVE.x-12,CAVE.z+9]].forEach(([x,z])=>spawnNpc(x,z,'raider',0x450a0a));
 
-  // Mission vertical golden light beacons (super iconic & visible in 3D!)
   const MISSION_STARTERS = [
-    { type: 'caravan', x: -30, z: 0, label: 'إغارة القافلة' },
+    { type: 'caravan', x: -34, z: -12, label: 'إغارة القافلة' },
     { type: 'race', x: 14, z: -16, label: 'سباق الهجن والخيل' },
     { type: 'treasure', x: 76, z: 0, label: 'كنز مغارة سيناء' }
   ];
   const RACE_PTS = [{x:-24,z:0},{x:40,z:0},{x:64,z:-32},{x:66,z:32},{x:14,z:42},{x:-26,z:26}];
+  const FAST_TRAVEL = {
+    port: { x: -48, z: 0, name: 'ميناء الطور' },
+    oasis: { x: 14, z: 10, name: 'واحة النخيل' },
+    north: { x: 30, z: -50, name: 'القبيلة الشمالية' },
+    south: { x: 32, z: 50, name: 'القبيلة الجنوبية' },
+    cave: { x: 104, z: -20, name: 'مغارة سيناء' }
+  };
 
   function makeBeacon(color) {
     const g = new THREE.Group();
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2.2, 34, 12, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.34, side: THREE.DoubleSide }));
-    beam.position.y = 17; g.add(beam);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 38, 12, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 19; g.add(beam);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.28, 6, 24), new THREE.MeshBasicMaterial({ color }));
-    ring.rotation.x = Math.PI / 2; ring.position.y = 0.6; g.add(ring);
+    ring.rotation.x = Math.PI/2; ring.position.y = 0.6; g.add(ring);
     scene.add(g); return g;
   }
   const starterBeacons = MISSION_STARTERS.map(s => { const b = makeBeacon(0xfacc15); b.position.set(s.x, groundY(s.x,s.z), s.z); return b; });
   const activeBeacon = makeBeacon(0x38bdf8); activeBeacon.visible = false;
+  const wpBeacon = makeBeacon(0x4ade80); wpBeacon.visible = false;
+  let waypoint = null;
 
-  // Dynamic arrows & particles
   const arrows = [], particles = [], coins = [];
   let activeMission = null, starterCd = 0;
 
-  // === CAMERA STATE ===
-  let camYaw = Math.PI / 2; // look West over pier, dhows & golden Red Sea sunset!
-  let camPitch = 0.34;
+  // === CAMERA & LOOP STATE ===
+  let camYaw = Math.PI / 2;
+  let camPitch = 0.30;
   let camDist = 14.2;
-  let gameMode = 'title', timeOfDay = 0.64, autoCycle = true, worldT = 0, shakeT = 0;
+  let gameMode = 'title', timeOfDay = 0.69, autoCycle = false, worldT = 0, shakeT = 0;
 
   // === INPUT ===
-  const keys = {};
-  const joy = { active: false, id: null, x: 0, y: 0 };
+  const keys = {}, joy = { active: false, id: null, x: 0, y: 0 };
   let sprintTouch = false;
 
   window.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(); keys[k] = true;
     if (gameMode === 'playing') {
-      if (k === ' ') { e.preventDefault(); doSword(); }
+      if (k === ' ') { e.preventDefault(); doJump(); }
+      if (k === 'j') doSword();
       if (k === 'f') doBow();
       if (k === 'e') doMountToggle();
+      if (k === 'r') doInteract();
+      if (k === 'c') cycleCamMode();
+      if (k === 'm') openFullMap();
+      if (k === 'p' || k === 'escape') openSettings();
       if (k === 't') cycleTime();
-      if (k === 'm') toggleSound();
-    } else if (gameMode === 'title' && (k === 'enter' || k === ' ')) startGame();
+    } else if (k === 'm' && gameMode === 'map') closeFullMap();
+    else if ((k === 'p' || k === 'escape') && (gameMode === 'settings' || gameMode === 'shop')) closeAllModals();
+    else if (gameMode === 'title' && (k === 'enter' || k === ' ')) startGame();
   });
   window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
-  // Virtual Joystick
   const joyZone = document.getElementById('joyZone'), joyKnob = document.getElementById('joyKnob');
   function setJoy(cx, cy) {
     const r = joyZone.getBoundingClientRect(), mx = r.left + r.width/2, my = r.top + r.height/2, maxR = r.width*0.42;
     let dx = cx - mx, dy = cy - my, d = Math.hypot(dx, dy);
     if (d > maxR) { dx = dx/d*maxR; dy = dy/d*maxR; }
-    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-    joy.x = dx / maxR; joy.y = dy / maxR;
+    joyKnob.style.transform = `translate(${dx}px, ${dy}px)`; joy.x = dx/maxR; joy.y = dy/maxR;
   }
   joyZone.addEventListener('pointerdown', e => { acGet(); joy.active = true; joy.id = e.pointerId; joyZone.setPointerCapture(e.pointerId); setJoy(e.clientX, e.clientY); });
   joyZone.addEventListener('pointermove', e => { if (joy.active && e.pointerId === joy.id) setJoy(e.clientX, e.clientY); });
   const endJoy = e => { if (joy.active && e.pointerId === joy.id) { joy.active = false; joy.id = null; joy.x = 0; joy.y = 0; joyKnob.style.transform = 'translate(0,0)'; } };
   joyZone.addEventListener('pointerup', endJoy); joyZone.addEventListener('pointercancel', endJoy);
 
-  // Right-side Camera Orbit Drag
   const camDrag = document.getElementById('camDragZone');
   let camPid = null, lastCx = 0, lastCy = 0;
-  camDrag.addEventListener('pointerdown', e => { acGet(); camPid = e.pointerId; lastCx = e.clientX; lastCy = e.clientY; camDrag.setPointerCapture(e.pointerId); });
+  camDrag.addEventListener('pointerdown', e => { if (gameMode !== 'playing') return; acGet(); camPid = e.pointerId; lastCx = e.clientX; lastCy = e.clientY; camDrag.setPointerCapture(e.pointerId); });
   camDrag.addEventListener('pointermove', e => {
     if (e.pointerId !== camPid) return;
-    camYaw -= (e.clientX - lastCx) * 0.008;
-    camPitch = Math.max(0.16, Math.min(0.88, camPitch + (e.clientY - lastCy) * 0.005));
+    camYaw -= (e.clientX - lastCx) * 0.008 * camSens;
+    camPitch = Math.max(0.08, Math.min(0.95, camPitch + (e.clientY - lastCy) * 0.005 * camSens));
     lastCx = e.clientX; lastCy = e.clientY;
   });
   const endCam = e => { if (e.pointerId === camPid) camPid = null; };
   camDrag.addEventListener('pointerup', endCam); camDrag.addEventListener('pointercancel', endCam);
 
-  // Buttons
+  // === MODALS: FULL MAP, SETTINGS, SHOP ===
   const toastEl = document.getElementById('toast'); let toastT = 0;
   function toast(msg, d = 2.6) { toastEl.textContent = msg; toastEl.classList.remove('hidden'); toastT = d; }
+  function closeAllModals() {
+    document.getElementById('fullMapOverlay').classList.add('hidden');
+    document.getElementById('settingsOverlay').classList.add('hidden');
+    document.getElementById('shopOverlay').classList.add('hidden');
+    if (document.getElementById('wastedOverlay').classList.contains('hidden')) gameMode = 'playing';
+  }
+  function openFullMap() {
+    if (gameMode !== 'playing' && gameMode !== 'map') return;
+    closeAllModals(); gameMode = 'map';
+    document.getElementById('fullMapOverlay').classList.remove('hidden');
+    renderFullMap();
+  }
+  function closeFullMap() { document.getElementById('fullMapOverlay').classList.add('hidden'); gameMode = 'playing'; }
+  function openSettings() {
+    if (gameMode !== 'playing') return;
+    closeAllModals(); gameMode = 'settings';
+    document.getElementById('settingsOverlay').classList.remove('hidden');
+  }
+  function openShop() {
+    closeAllModals(); gameMode = 'shop'; updateShopUI();
+    document.getElementById('shopOverlay').classList.remove('hidden');
+  }
+  function updateShopUI() {
+    document.getElementById('shopDinars').textContent = player.dinars;
+    document.getElementById('lvSword').textContent = player.swordLv;
+    document.getElementById('lvBow').textContent = player.bowLv;
+    document.getElementById('buySword').disabled = player.dinars < 120;
+    document.getElementById('buyBow').disabled = player.dinars < 110;
+    document.getElementById('buyHeal').disabled = player.dinars < 40;
+    document.getElementById('buyPardon').disabled = player.dinars < 90 || player.wanted === 0;
+  }
+
+  // Bind UI Buttons!
+  document.getElementById('startBtn').addEventListener('click', startGame);
   function startGame() {
     acGet(); sfxHijaz(); haptic(35);
     gameMode = 'playing';
     document.getElementById('startOverlay').classList.add('hidden');
     document.getElementById('hud').classList.remove('hidden');
-    toast('أهلاً بك في طور سيناء 3D! اسحب الشاشة يميناً لتدوير الكاميرا', 3.6);
+    toast('اضغط على الخريطة فوق للانتقال السريع وتحديد علامة GPS 🗺️', 3.6);
   }
-  document.getElementById('startBtn').addEventListener('click', startGame);
+  document.getElementById('mapBtn').addEventListener('click', openFullMap);
+  document.getElementById('minimapBtn').addEventListener('click', openFullMap);
+  document.getElementById('missionBox').addEventListener('click', openFullMap);
+  document.getElementById('closeMapBtn').addEventListener('click', closeFullMap);
+  document.getElementById('camBtn').addEventListener('click', cycleCamMode);
+  document.getElementById('timeBtn').addEventListener('click', cycleTime);
+  document.getElementById('settingsBtn').addEventListener('click', openSettings);
+  document.getElementById('closeSettingsBtn').addEventListener('click', closeAllModals);
+  document.getElementById('resumeSettingsBtn').addEventListener('click', closeAllModals);
+  document.getElementById('closeShopBtn').addEventListener('click', closeAllModals);
+
+  // Action buttons
   document.getElementById('btnSword').addEventListener('pointerdown', e => { e.preventDefault(); acGet(); doSword(); });
   document.getElementById('btnBow').addEventListener('pointerdown', e => { e.preventDefault(); acGet(); doBow(); });
   document.getElementById('btnMount').addEventListener('pointerdown', e => { e.preventDefault(); acGet(); doMountToggle(); });
+  document.getElementById('btnJump').addEventListener('pointerdown', e => { e.preventDefault(); acGet(); doJump(); });
+  document.getElementById('btnInteract').addEventListener('pointerdown', e => { e.preventDefault(); acGet(); doInteract(); });
   const btnSprint = document.getElementById('btnSprint');
   btnSprint.addEventListener('pointerdown', e => { e.preventDefault(); sprintTouch = true; btnSprint.classList.add('pressed'); });
   ['pointerup','pointercancel','pointerleave'].forEach(ev => btnSprint.addEventListener(ev, () => { sprintTouch = false; btnSprint.classList.remove('pressed'); }));
-  document.getElementById('timeBtn').addEventListener('click', cycleTime);
-  document.getElementById('soundBtn').addEventListener('click', toggleSound);
-  document.getElementById('helpBtn').addEventListener('click', () => { gameMode = 'paused'; document.getElementById('helpOverlay').classList.remove('hidden'); });
-  document.getElementById('closeHelpBtn').addEventListener('click', () => { document.getElementById('helpOverlay').classList.add('hidden'); gameMode = 'playing'; });
+
+  // Fast Travel & Tap-to-Waypoint on Full Interactive Map!
+  document.querySelectorAll('[data-ft]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const dest = FAST_TRAVEL[btn.dataset.ft]; if (!dest) return;
+      player.mount = null; player.x = dest.x; player.z = dest.z; player.yOff = 0; player.vy = 0;
+      closeFullMap(); sfxHijaz(); haptic(35);
+      toast(`تم الانتقال إلى ${dest.name} ✨`, 2.4);
+    });
+  });
+  document.getElementById('clearWpBtn').addEventListener('click', () => {
+    waypoint = null; wpBeacon.visible = false; renderFullMap(); toast('تم مسح علامة GPS', 1.6);
+  });
+  const fmCanvas = document.getElementById('fullMapCanvas');
+  fmCanvas.addEventListener('pointerdown', e => {
+    const r = fmCanvas.getBoundingClientRect();
+    const ux = (e.clientX - r.left) / r.width, uz = (e.clientY - r.top) / r.height;
+    const wx = -WORLD_HALF_X + ux * (WORLD_HALF_X * 2);
+    const wz = -WORLD_HALF_Z + uz * (WORLD_HALF_Z * 2);
+    waypoint = { x: wx, z: wz };
+    wpBeacon.position.set(wx, groundY(wx, wz), wz); wpBeacon.visible = true;
+    haptic(20); sfxCoin(); renderFullMap();
+    toast('تم وضع علامة GPS! اتبع العمود الأخضر 📍', 2.2);
+  });
+
+  // Settings controls
+  document.querySelectorAll('[data-q]').forEach(b => b.addEventListener('click', () => {
+    quality = b.dataset.q;
+    document.querySelectorAll('[data-q]').forEach(x => x.classList.toggle('active', x === b));
+    applyQuality();
+  }));
+  function applyQuality() {
+    if (quality === 'low') {
+      renderer.setPixelRatio(1); renderer.shadowMap.enabled = false;
+      mistGroup.visible = false; raysGroup.visible = false; waterUniforms.uUseRefl.value = 0.0;
+    } else if (quality === 'med') {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.4)); renderer.shadowMap.enabled = true;
+      mistGroup.visible = true; raysGroup.visible = true; waterUniforms.uUseRefl.value = 1.0;
+    } else {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0)); renderer.shadowMap.enabled = true;
+      mistGroup.visible = true; raysGroup.visible = true; waterUniforms.uUseRefl.value = 1.0;
+    }
+    toast(`الجودة: ${quality==='low'?'منخفض':quality==='med'?'متوازن':'فائق'}`, 1.5);
+  }
+  document.querySelectorAll('[data-tod]').forEach(b => b.addEventListener('click', () => {
+    timeOfDay = parseFloat(b.dataset.tod);
+    document.querySelectorAll('[data-tod]').forEach(x => x.classList.toggle('active', x === b));
+  }));
+  document.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => {
+    camMode = parseInt(b.dataset.cm, 10);
+    document.querySelectorAll('[data-cm]').forEach(x => x.classList.toggle('active', x === b));
+    applyCamMode();
+  }));
+  document.getElementById('sensRange').addEventListener('input', e => {
+    camSens = parseFloat(e.target.value); document.getElementById('sensVal').textContent = camSens.toFixed(1) + 'x';
+  });
+  document.getElementById('toggleSoundBtn').addEventListener('click', e => {
+    soundOn = !soundOn; e.target.classList.toggle('active', soundOn);
+    e.target.textContent = soundOn ? '🔊 الصوت: شغال' : '🔇 الصوت: مكتوم';
+  });
+  document.getElementById('unstuckBtn').addEventListener('click', () => {
+    player.mount = null; player.x = WELL.x; player.z = WELL.z + 10; player.yOff = 0; player.vy = 0;
+    closeAllModals(); toast('تم إعادتك لبئر الواحة', 2);
+  });
+
+  // Shop actions
+  document.getElementById('buySword').addEventListener('click', () => { if (player.dinars>=120){ player.dinars-=120; player.swordLv++; sfxCoin(); updateShopUI(); toast(`تم صقل السيف للمستوى ${player.swordLv}!`, 2);} });
+  document.getElementById('buyBow').addEventListener('click', () => { if (player.dinars>=110){ player.dinars-=110; player.bowLv++; sfxCoin(); updateShopUI(); toast(`تم ترقية القوس للمستوى ${player.bowLv}!`, 2);} });
+  document.getElementById('buyHeal').addEventListener('click', () => { if (player.dinars>=40){ player.dinars-=40; player.hp=player.maxHp; player.stamina=100; sfxCoin(); updateShopUI(); toast('تم الشفاء الكامل! ♥', 2);} });
+  document.getElementById('buyPardon').addEventListener('click', () => { if (player.dinars>=90 && player.wanted>0){ player.dinars-=90; clearWanted(); sfxCoin(); updateShopUI(); toast('تم الصلح مع القبيلة!', 2);} });
+
   document.getElementById('respawnBtn').addEventListener('click', () => {
     document.getElementById('wastedOverlay').classList.add('hidden');
     player.hp = player.maxHp; player.stamina = 100; player.x = WELL.x; player.z = WELL.z + 8; player.mount = null;
-    player.wanted = 0; player.wantedHeat = 0; player.hasTreasure = false; activeMission = null;
-    for (let i = npcs.length - 1; i >= 0; i--) {
-      if (npcs[i].role === 'guard' || npcs[i].role === 'cavalry') {
-        scene.remove(npcs[i].mesh); if (npcs[i].horse) scene.remove(npcs[i].horse); npcs.splice(i, 1);
-      }
-    }
-    gameMode = 'playing'; toast('استفقت عند بئر الواحة!', 2.5);
+    clearWanted(); player.hasTreasure = false; activeMission = null; gameMode = 'playing';
   });
 
-  function toggleSound() { soundOn = !soundOn; document.getElementById('soundBtn').textContent = soundOn ? '🔊' : '🔇'; }
+  function clearWanted() {
+    player.wanted = 0; player.wantedHeat = 0;
+    for (let i = npcs.length - 1; i >= 0; i--) if (npcs[i].role==='guard'||npcs[i].role==='cavalry'){ scene.remove(npcs[i].mesh); if(npcs[i].horse) scene.remove(npcs[i].horse); npcs.splice(i,1); }
+  }
+  function cycleCamMode() { camMode = (camMode + 1) % 3; applyCamMode(); }
+  function applyCamMode() {
+    document.getElementById('reticle').classList.toggle('hidden', camMode !== 2);
+    player.mesh.visible = camMode !== 2;
+    toast(['كاميرا قريبة 3P', 'كاميرا واسعة 3P', 'منظور أول 1P'][camMode], 1.5);
+  }
   function cycleTime() {
-    autoCycle = false;
-    const pts = [0.2, 0.44, 0.66, 0.88];
+    const pts = [0.22, 0.42, 0.69, 0.88];
     const lbls = ['صباح سيناء 🌤️', 'ظهيرة الصحراء ☀️', 'غروب الطور الذهبي 🌅', 'ليل النجوم 🌙'];
-    const idx = pts.findIndex(v => v > timeOfDay + 0.05);
-    const n = idx === -1 ? 0 : idx; timeOfDay = pts[n];
-    document.getElementById('timeBtn').textContent = n===3?'🌙':n===2?'🌅':'☀️';
-    toast(lbls[n], 2);
+    const idx = pts.findIndex(v => v > timeOfDay + 0.05); const n = idx === -1 ? 0 : idx;
+    timeOfDay = pts[n]; document.getElementById('timeBtn').textContent = n===3?'🌙':n===2?'🌅':'☀️'; toast(lbls[n], 1.8);
   }
 
-  // === COLLISIONS & HELPERS ===
-  function resolveCollisions(ent, r, isBoat = false) {
-    ent.x = Math.max(-WORLD_HALF_X + 10, Math.min(WORLD_HALF_X - 10, ent.x));
-    ent.z = Math.max(-WORLD_HALF_Z + 10, Math.min(WORLD_HALF_Z - 10, ent.z));
-    if (isBoat) {
-      const lim = shoreX(ent.z) - 5.5;
-      if (ent.x > lim) ent.x = lim;
-      if (ent.x > PIER.xMin - 4 && ent.z > PIER.zMin - 4 && ent.z < PIER.zMax + 4) ent.x = PIER.xMin - 4;
-      return;
-    }
-    if (!isOnPier(ent.x, ent.z)) {
-      const sx = shoreX(ent.z) + r - 1.2;
-      if (ent.x < sx) ent.x = sx;
-    }
-    for (const b of boxColliders) {
-      const cx = Math.max(b.x - b.hx, Math.min(ent.x, b.x + b.hx));
-      const cz = Math.max(b.z - b.hz, Math.min(ent.z, b.z + b.hz));
-      const dx = ent.x - cx, dz = ent.z - cz, d = Math.hypot(dx, dz);
-      if (d < r) { if (d > 0.001) { ent.x += (dx/d)*(r-d); ent.z += (dz/d)*(r-d); } else ent.z -= r; }
-    }
-    for (const c of cylColliders) {
-      const dx = ent.x - c.x, dz = ent.z - c.z, d = Math.hypot(dx, dz), md = c.r + r;
-      if (d < md && d > 0.001) { ent.x = c.x + (dx/d)*md; ent.z = c.z + (dz/d)*md; }
-    }
-    if (ent.x > 144) ent.x = 144; // solid high cliff wall
+  // === ACTIONS ===
+  function doJump() {
+    if (gameMode !== 'playing' || !player.onGround || (player.mount && player.mount.type==='boat')) return;
+    player.vy = player.mount ? 12.5 : 10.8; player.onGround = false; sfxJump(); haptic(16);
   }
-
-  function spawnBurst(x, y, z, color, count = 8, spd = 9) {
-    for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), new THREE.MeshBasicMaterial({ color }));
-      m.position.set(x, y, z); scene.add(m);
-      particles.push({ m, vx: (Math.random()-0.5)*spd, vy: Math.random()*spd*0.8 + 2, vz: (Math.random()-0.5)*spd, life: 0.45 + Math.random()*0.3 });
+  function doInteract() {
+    if (gameMode !== 'playing') return;
+    if (Math.hypot(player.x - SHOP.x, player.z - SHOP.z) < 9.5) openShop();
+    else if (Math.hypot(player.x - WELL.x, player.z - WELL.z) < 11) {
+      player.hp = player.maxHp; player.stamina = 100; sfxCoin(); haptic(24);
+      spawnBurst(WELL.x, groundY(WELL.x, WELL.z)+2.5, WELL.z, 0x38bdf8, 12, 8);
+      toast('شربت من بئر الواحة — شفاء كامل! 💧', 2);
     }
   }
-  function dropCoin(x, z, val) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.25, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xa16207, emissiveIntensity: 0.5 }));
-    m.rotation.z = Math.PI / 2; m.position.set(x, groundY(x,z) + 1.2, z); scene.add(m);
-    coins.push({ m, x, z, val, life: 25 });
-  }
-  function raiseWanted(amt) {
-    player.wantedHeat = Math.min(5, player.wantedHeat + amt);
-    const nl = Math.min(5, Math.ceil(player.wantedHeat));
-    if (nl > player.wanted) {
-      player.wanted = nl; sfxWanted(); haptic(60);
-      toast(`⚔️ ارتفع الثأر للمستوى ${player.wanted}!`, 2.2);
-      const cur = npcs.filter(n => n.role==='guard'||n.role==='cavalry').length;
-      for (let i = cur; i < Math.min(8, player.wanted * 2); i++) {
-        const ang = Math.random() * Math.PI * 2;
-        const sx = Math.max(shoreX(player.z)+10, Math.min(125, player.x + Math.cos(ang)*46));
-        const sz = Math.max(-120, Math.min(120, player.z + Math.sin(ang)*46));
-        const cav = player.wanted >= 3 && i % 2 === 1;
-        spawnNpc(sx, sz, cav?'cavalry':'guard', cav?0x7f1d1d:0xb91c1c, cav);
-      }
-    }
-    player.evadeTimer = 11;
-  }
-
-  function nearestMount(maxD = 9) {
+  function nearestMount(maxD = 11) {
     let best = null, bd = maxD;
-    for (const m of mounts) {
-      const d = Math.hypot(m.x - player.x, m.z - player.z);
-      if (d < bd) { bd = d; best = m; }
-    }
+    for (const m of mounts) { const d = Math.hypot(m.x - player.x, m.z - player.z); if (d < bd) { bd = d; best = m; } }
     return best;
   }
-
   function doMountToggle() {
     if (gameMode !== 'playing') return;
     if (player.mount) {
       const m = player.mount;
       if (m.type === 'boat') {
-        if (Math.hypot(m.x - PIER.xMin, m.z) < 15) { player.x = PIER.xMin + 4; player.z = 0; }
-        else if (Math.abs(m.x - shoreX(m.z)) < 18) { player.x = shoreX(m.z) + 5; player.z = m.z; }
+        if (Math.hypot(m.x - PIER.xMin, m.z) < 16) { player.x = PIER.xMin + 4; player.z = 0; }
+        else if (Math.abs(m.x - shoreX(m.z)) < 20) { player.x = shoreX(m.z) + 5; player.z = m.z; }
         else { toast('اقرب من رصيف الميناء أو الشاطئ للنزول!', 2); return; }
-      } else {
-        player.x = m.x + Math.cos(m.yaw) * 3.2; player.z = m.z - Math.sin(m.yaw) * 3.2;
-      }
+      } else { player.x = m.x + Math.cos(m.yaw)*3.2; player.z = m.z - Math.sin(m.yaw)*3.2; }
       player.mount = null; sfxMount(); haptic(30); toast('ترجّلت على قدميك', 1.4);
     } else {
-      const m = nearestMount(11);
-      if (!m) { toast('اقرب من فرس أو جمل أو مركب عند الرصيف!', 2); return; }
-      player.mount = m; player.x = m.x; player.z = m.z; player.yaw = m.yaw;
-      sfxMount(); haptic(35);
+      const m = nearestMount(11); if (!m) { toast('اقرب من فرس أو جمل أو قارب!', 1.8); return; }
+      player.mount = m; player.x = m.x; player.z = m.z; player.yaw = m.yaw; sfxMount(); haptic(35);
       toast(m.type==='horse'?'ركبت فرساً عربياً أصيلاً!':m.type==='camel'?'ركبت هجيناً صحراوياً!':'أبحرت بالمركب الشراعي!', 1.8);
     }
   }
-
   function doSword() {
     if (player.swordCd > 0 || gameMode !== 'playing') return;
-    player.swordCd = 0.34; player.swordAnim = 0.24;
-    sfxSword(); haptic(22);
-    const reach = player.mount ? 7.8 : 6.2;
-    for (let i = npcs.length - 1; i >= 0; i--) {
-      const n = npcs[i], d = Math.hypot(n.x - player.x, n.z - player.z);
-      if (d < reach) hitNpc(i, player.mount ? 38 : 28);
-    }
-    if (caravan.alive && Math.hypot(caravan.x - player.x, caravan.z - player.z) < reach + 3) {
-      caravan.hp -= 35; sfxHit(); haptic(40); spawnBurst(caravan.x, groundY(caravan.x,caravan.z)+3, caravan.z, 0xfbbf24, 10);
-      raiseWanted(1.0);
-      if (caravan.hp <= 0) lootCaravan();
+    player.swordCd = 0.30; player.swordAnim = 0.24; sfxSword(); haptic(22);
+    const dmg = (player.mount ? 36 : 26) + (player.swordLv - 1) * 15;
+    const reach = player.mount ? 8.2 : 6.4;
+    for (let i = npcs.length - 1; i >= 0; i--) if (Math.hypot(npcs[i].x-player.x, npcs[i].z-player.z) < reach) hitNpc(i, dmg);
+    if (caravan.alive && Math.hypot(caravan.x-player.x, caravan.z-player.z) < reach + 3) {
+      caravan.hp -= dmg; sfxHit(); haptic(40); spawnBurst(caravan.x, groundY(caravan.x,caravan.z)+3, caravan.z, 0xfbbf24, 10);
+      raiseWanted(1.0); if (caravan.hp <= 0) lootCaravan();
     }
   }
-
-  function hitNpc(idx, dmg) {
-    const n = npcs[idx]; n.hp -= dmg; sfxHit(); haptic(30);
-    spawnBurst(n.x, groundY(n.x,n.z)+2.2, n.z, 0xef4444, 7);
-    if (n.role === 'civilian') { n.state = 'flee'; raiseWanted(0.9); }
-    if (n.hp <= 0) {
-      dropCoin(n.x, n.z, n.role==='cavalry'?45:n.role==='raider'?38:22);
-      player.respect += n.role==='raider'?15:8;
-      scene.remove(n.mesh); if (n.horse) scene.remove(n.horse); npcs.splice(idx, 1);
-    }
-  }
-
   function doBow() {
     if (player.bowCd > 0 || gameMode !== 'playing') return;
-    player.bowCd = 0.42; sfxBow(); haptic(18);
-    const dx = Math.sin(player.yaw), dz = Math.cos(player.yaw);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 2.2), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-    const sy = groundY(player.x, player.z) + (player.mount ? 3.6 : 2.3);
-    m.position.set(player.x + dx*1.6, sy, player.z + dz*1.6); m.rotation.y = player.yaw; scene.add(m);
-    arrows.push({ m, x: m.position.x, y: sy, z: m.position.z, vx: dx*64, vz: dz*64, life: 1.4, player: true });
+    player.bowCd = Math.max(0.24, 0.44 - (player.bowLv-1)*0.06); sfxBow(); haptic(18);
+    const dirYaw = camMode === 2 ? camYaw + Math.PI : player.yaw;
+    const dx = Math.sin(dirYaw), dz = Math.cos(dirYaw);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.14,0.14,2.3), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    const sy = groundY(player.x,player.z) + player.yOff + (player.mount?3.6:2.3);
+    m.position.set(player.x + dx*1.6, sy, player.z + dz*1.6); m.rotation.y = dirYaw; scene.add(m);
+    arrows.push({ m, x: m.position.x, y: sy, z: m.position.z, vx: dx*(62+player.bowLv*8), vz: dz*(62+player.bowLv*8), life: 1.4, dmg: 30+(player.bowLv-1)*12 });
   }
-
+  function hitNpc(idx, dmg) {
+    const n = npcs[idx]; n.hp -= dmg; sfxHit(); haptic(28); spawnBurst(n.x, groundY(n.x,n.z)+2.2, n.z, 0xef4444, 7);
+    if (n.role==='civilian') { n.state = 'flee'; raiseWanted(0.9); }
+    if (n.hp <= 0) { dropCoin(n.x, n.z, n.role==='cavalry'?45:n.role==='raider'?38:22); player.respect += n.role==='raider'?15:8; scene.remove(n.mesh); if(n.horse) scene.remove(n.horse); npcs.splice(idx,1); }
+  }
   function damagePlayer(dmg) {
     if (player.hurtFlash > 0.1 || gameMode !== 'playing') return;
-    player.hp = Math.max(0, player.hp - dmg); player.hurtFlash = 0.4; shakeT = 0.2;
-    sfxHit(); haptic(65); spawnBurst(player.x, groundY(player.x,player.z)+2, player.z, 0xdc2626, 6);
-    if (player.hp <= 0) {
-      gameMode = 'wasted';
-      const fine = Math.min(player.dinars, 40); player.dinars -= fine;
-      document.getElementById('wastedMsg').textContent = `أُعيد إفاقتك عند بئر الواحة ودفع الأطباء ${fine} دينار.`;
-      document.getElementById('wastedOverlay').classList.remove('hidden');
+    player.hp = Math.max(0, player.hp - dmg); player.hurtFlash = 0.4; shakeT = 0.2; sfxHit(); haptic(60);
+    if (player.hp <= 0) { gameMode = 'wasted'; const f = Math.min(player.dinars,40); player.dinars -= f; document.getElementById('wastedMsg').textContent = `أُعيد إفاقتك عند بئر الواحة ودُفع ${f} دينار.`; document.getElementById('wastedOverlay').classList.remove('hidden'); }
+  }
+  function spawnBurst(x,y,z,color,count=8,spd=9){ for(let i=0;i<count;i++){ const m=new THREE.Mesh(new THREE.BoxGeometry(0.32,0.32,0.32),new THREE.MeshBasicMaterial({color})); m.position.set(x,y,z); scene.add(m); particles.push({m,vx:(Math.random()-0.5)*spd,vy:Math.random()*spd*0.8+2,vz:(Math.random()-0.5)*spd,life:0.45+Math.random()*0.25}); }}
+  function dropCoin(x,z,val){ const m=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,0.25,10),new THREE.MeshBasicMaterial({color:0xfacc15})); m.rotation.z=Math.PI/2; m.position.set(x,groundY(x,z)+1.2,z); scene.add(m); coins.push({m,x,z,val,life:25}); }
+  function raiseWanted(amt){ player.wantedHeat=Math.min(5,player.wantedHeat+amt); const nl=Math.min(5,Math.ceil(player.wantedHeat)); if(nl>player.wanted){ player.wanted=nl; sfxWanted(); haptic(55); toast(`⚔️ ارتفع الثأر للمستوى ${player.wanted}!`,2.2); const cur=npcs.filter(n=>n.role==='guard'||n.role==='cavalry').length; for(let i=cur;i<Math.min(8,player.wanted*2);i++){ const a=Math.random()*6.28, sx=Math.max(shoreX(player.z)+10,Math.min(125,player.x+Math.cos(a)*46)), sz=Math.max(-120,Math.min(120,player.z+Math.sin(a)*46)); spawnNpc(sx,sz,player.wanted>=3&&i%2===1?'cavalry':'guard',0x991b1b,player.wanted>=3&&i%2===1); } } player.evadeTimer=11; }
+  function lootCaravan(){ caravan.alive=false; caravan.respawn=40; caravan.meshes.forEach(c=>c.visible=false); for(let i=0;i<4;i++) dropCoin(caravan.x+(i-1.5)*3,caravan.z,35); if(activeMission&&activeMission.type==='caravan') completeMission('نهبت القافلة! +220 دينار',220,65); else toast('اجمع غنائم القافلة!',2.8); }
+  function startMission(type){ sfxHijaz(); haptic(45); if(type==='caravan'){ if(!caravan.alive){caravan.alive=true;caravan.hp=caravan.maxHp;caravan.meshes.forEach(c=>c.visible=true);} activeMission={type:'caravan',title:'إغارة القافلة',desc:'اعترض قافلة البخور!',timer:75}; } else if(type==='race'){ activeMission={type:'race',title:'سباق الهجن والخيل',desc:'المشعل 1 / 6',step:0,timer:55}; } else { activeMission={type:'treasure',title:'كنز مغارة سيناء',desc:'اذهب للمغارة شرقاً!',step:0,timer:80}; } toast(`بدأت المهمة: ${activeMission.title}`,2.5); }
+  function completeMission(msg,d,r){ player.dinars+=d; player.respect+=r; activeMission=null; starterCd=4; activeBeacon.visible=false; sfxCoin(); sfxHijaz(); haptic(70); spawnBurst(player.x,groundY(player.x,player.z)+2.8,player.z,0xfde047,18,12); toast(msg,3.8); }
+
+  function resolveCollisions(ent, r, isBoat=false) {
+    ent.x = Math.max(-WORLD_HALF_X+10, Math.min(WORLD_HALF_X-10, ent.x));
+    ent.z = Math.max(-WORLD_HALF_Z+10, Math.min(WORLD_HALF_Z-10, ent.z));
+    if (isBoat) { const lim = shoreX(ent.z)-5.5; if(ent.x>lim) ent.x=lim; if(ent.x>PIER.xMin-4&&ent.z>PIER.zMin-4&&ent.z<PIER.zMax+4) ent.x=PIER.xMin-4; return; }
+    if (!isOnPier(ent.x, ent.z)) { const sx = shoreX(ent.z)+r-1.2; if(ent.x<sx) ent.x=sx; }
+    for (const b of boxColliders) {
+      const cx=Math.max(b.x-b.hx,Math.min(ent.x,b.x+b.hx)), cz=Math.max(b.z-b.hz,Math.min(ent.z,b.z+b.hz));
+      const dx=ent.x-cx, dz=ent.z-cz, d=Math.hypot(dx,dz);
+      if (d<r) { if(d>0.001){ent.x+=(dx/d)*(r-d);ent.z+=(dz/d)*(r-d);} else ent.z-=r; }
     }
-  }
-
-  function lootCaravan() {
-    caravan.alive = false; caravan.respawn = 40; caravan.meshes.forEach(cm => cm.visible = false);
-    for (let i = 0; i < 4; i++) dropCoin(caravan.x + (i-1.5)*3, caravan.z + (Math.random()-0.5)*4, 35);
-    if (activeMission && activeMission.type === 'caravan') completeMission('نهبت القافلة التجارية! +220 دينار', 220, 65);
-    else toast('تمت إغارة القافلة! اجمع الدنانير واهرب!', 3);
-  }
-
-  function startMission(type) {
-    sfxHijaz(); haptic(45);
-    if (type === 'caravan') {
-      if (!caravan.alive) { caravan.alive = true; caravan.hp = caravan.maxHp; caravan.meshes.forEach(c=>c.visible=true); }
-      activeMission = { type: 'caravan', title: 'إغارة القافلة', desc: 'اعترض قافلة البخور وهاجمها!', timer: 75 };
-    } else if (type === 'race') {
-      activeMission = { type: 'race', title: 'سباق الهجن والخيل', desc: 'المشعل 1 / 6', step: 0, timer: 55 };
-    } else {
-      activeMission = { type: 'treasure', title: 'كنز مغارة سيناء', desc: 'ادخل المغارة شرقاً وأحضر الصندوق!', step: 0, timer: 80 };
+    for (const c of cylColliders) {
+      const dx=ent.x-c.x, dz=ent.z-c.z, d=Math.hypot(dx,dz), md=c.r+r;
+      if (d<md && d>0.001) { ent.x=c.x+(dx/d)*md; ent.z=c.z+(dz/d)*md; }
     }
-    toast(`بدأت المهمة: ${activeMission.title}`, 2.6);
-  }
-
-  function completeMission(msg, dinars, rep) {
-    player.dinars += dinars; player.respect += rep; activeMission = null; starterCd = 4;
-    activeBeacon.visible = false; sfxCoin(); sfxHijaz(); haptic(70);
-    spawnBurst(player.x, groundY(player.x,player.z)+2.8, player.z, 0xfde047, 18, 12);
-    toast(msg, 3.8);
+    if (ent.x > 144) ent.x = 144;
   }
 
   // === ATMOSPHERE UPDATE ===
-  const skyDay = new THREE.Color(0x6bb8dc), skySet = new THREE.Color(0xe69254), skyNight = new THREE.Color(0x0c1428);
-  const tmpCol = new THREE.Color();
+  const skyDay = new THREE.Color(0x6bb8dc), skySet = new THREE.Color(0xd97d4c), skyNight = new THREE.Color(0x0b1224);
+  const tmpSky = new THREE.Color();
   function updateAtmosphere() {
+    let isNight = false;
     if (timeOfDay < 0.45) {
-      tmpCol.lerpColors(skySet, skyDay, Math.min(1, timeOfDay / 0.2));
-      sunLight.intensity = 1.75; sunLight.color.setHex(0xfff4d6); hemiLight.intensity = 0.95; starMat.opacity = 0;
-    } else if (timeOfDay < 0.76) {
-      const t = (timeOfDay - 0.45) / 0.31;
-      tmpCol.lerpColors(skyDay, skySet, Math.sin(t * Math.PI));
-      sunLight.intensity = 1.45; sunLight.color.setHex(0xffb366); hemiLight.intensity = 0.78; starMat.opacity = Math.max(0, (t - 0.65) * 2.5);
+      tmpSky.lerpColors(skySet, skyDay, Math.min(1, timeOfDay/0.22));
+      sunLight.intensity = 1.85; sunLight.color.setHex(0xfff4d6); hemiLight.intensity = 0.95; starMat.opacity = 0;
+      waterUniforms.uSunColor.value.setHex(0xfff4d6);
+    } else if (timeOfDay < 0.78) {
+      const t = (timeOfDay - 0.45) / 0.33;
+      tmpSky.lerpColors(skyDay, skySet, Math.sin(t*Math.PI));
+      sunLight.intensity = 1.5; sunLight.color.setHex(0xffb366); hemiLight.intensity = 0.78; starMat.opacity = Math.max(0,(t-0.5)*1.4);
+      waterUniforms.uSunColor.value.setHex(0xffc066);
+      isNight = t > 0.55;
     } else {
-      const t = Math.min(1, (timeOfDay - 0.76) / 0.14);
-      tmpCol.lerpColors(skySet, skyNight, t);
-      sunLight.intensity = 0.38; sunLight.color.setHex(0x9fb8ff); hemiLight.intensity = 0.35; starMat.opacity = t * 0.9;
+      const t = Math.min(1,(timeOfDay-0.78)/0.12);
+      tmpSky.lerpColors(skySet, skyNight, t);
+      sunLight.intensity = 0.38; sunLight.color.setHex(0x9fb8ff); hemiLight.intensity = 0.36; starMat.opacity = t*0.95;
+      waterUniforms.uSunColor.value.setHex(0xc8d8ff);
+      isNight = true;
     }
-    scene.background.copy(tmpCol); fog.color.copy(tmpCol);
-    const sa = timeOfDay * Math.PI * 1.4;
-    sunDisc.position.set(-Math.cos(sa)*170, Math.max(12, Math.sin(sa)*110 + 18), 110);
-    sunLight.position.set(sunDisc.position.x * 0.5, sunDisc.position.y * 0.7 + 20, sunDisc.position.z * 0.5);
-    fireLights.forEach((pl, i) => {
-      pl.intensity = (timeOfDay > 0.55 || timeOfDay < 0.1 ? 3.2 : 1.0) + Math.sin(worldT * 14 + i) * 0.5;
-    });
+    scene.background.copy(tmpSky); fog.color.copy(tmpSky);
+    waterUniforms.uSkyColor.value.copy(tmpSky);
+    const sa = timeOfDay * Math.PI * 1.38;
+    sunDisc.position.set(-Math.cos(sa)*170, Math.max(10, Math.sin(sa)*105+14), 60);
+    sunLight.position.set(player.x - Math.cos(sa)*65, Math.max(24, Math.sin(sa)*70+25), player.z + 35);
+    sunLight.target.position.set(player.x, 0, player.z);
+    waterUniforms.uSunDir.value.copy(sunDisc.position).normalize();
+    windowMats.forEach(w => w.color.setHex(isNight ? 0xffd175 : 0x423022));
+    emissiveHalos.forEach((h, i) => { h.material.opacity = (isNight ? 0.92 : 0.25) + Math.sin(worldT*10+i)*0.08; });
+    fireLights.forEach((pl, i) => { pl.intensity = (isNight ? 2.8 : 0.7) + Math.sin(worldT*14+i)*0.35; });
+  }
+
+  // === REAL PLANAR REFLECTION PASS ===
+  const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SEA_Y);
+  const biasMat = new THREE.Matrix4().set(0.5,0,0,0.5, 0,0.5,0,0.5, 0,0,0.5,0.5, 0,0,0,1);
+  function renderPlanarReflection() {
+    if (quality === 'low' || waterUniforms.uUseRefl.value < 0.5) return;
+    reflCamera.position.set(camera.position.x, -camera.position.y + SEA_Y*2, camera.position.z);
+    reflCamera.up.set(0, -1, 0);
+    const target = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position);
+    target.y = -target.y + SEA_Y*2;
+    reflCamera.lookAt(target);
+    reflCamera.fov = camera.fov; reflCamera.aspect = camera.aspect; reflCamera.updateProjectionMatrix();
+    reflCamera.updateMatrixWorld();
+
+    waterUniforms.uTexMatrix.value.copy(biasMat).multiply(reflCamera.projectionMatrix).multiply(reflCamera.matrixWorldInverse);
+    seaMesh.visible = false;
+    renderer.setRenderTarget(reflTarget);
+    renderer.clear();
+    renderer.render(scene, reflCamera);
+    renderer.setRenderTarget(null);
+    seaMesh.visible = true;
   }
 
   // === UPDATE LOOP ===
   let lastT = performance.now();
   function update(dt) {
     worldT += dt;
+    waterUniforms.uTime.value = worldT;
     if (toastT > 0) { toastT -= dt; if (toastT <= 0) toastEl.classList.add('hidden'); }
     if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
     if (starterCd > 0) starterCd -= dt;
-    if (autoCycle && gameMode === 'playing') timeOfDay = (timeOfDay + dt * 0.004) % 1;
     updateAtmosphere();
 
-    // Animate sea waves gently
-    const sp = seaGeo.attributes.position;
-    for (let i = 0; i < sp.count; i++) {
-      sp.setY(i, seaBaseY[i] + Math.sin(worldT * 1.9 + sp.getX(i)*0.12 + sp.getZ(i)*0.09) * 0.34);
-    }
-    sp.needsUpdate = true;
+    palms.forEach(p => { p.crown.rotation.z = Math.sin(worldT*1.4 + p.phase)*0.065; });
+    fireMeshes.forEach(f => { f.mesh.scale.y = 0.8 + Math.sin(worldT*15 + f.phase)*0.24; });
+    mistGroup.children.forEach((m, i) => { m.position.x += Math.sin(worldT*0.2 + i)*0.03; });
+    dustPts.rotation.y += dt * 0.025;
 
-    // Sway palms & flicker campfires
-    palms.forEach(p => { p.crown.rotation.z = Math.sin(worldT * 1.5 + p.phase) * 0.06; });
-    fireMeshes.forEach(f => { f.mesh.scale.y = 0.8 + Math.sin(worldT * 15 + f.phase) * 0.25; });
-
-    // Caravan patrol
+    // Caravan
     if (caravan.alive) {
-      const wp = CARAVAN_WP[caravan.wp], dx = wp.x - caravan.x, dz = wp.z - caravan.z, d = Math.hypot(dx, dz);
-      if (d < 3) caravan.wp = (caravan.wp + 1) % CARAVAN_WP.length;
-      else { caravan.yaw = Math.atan2(dx, dz); caravan.x += (dx/d)*7.2*dt; caravan.z += (dz/d)*7.2*dt; }
+      const wp = CARAVAN_WP[caravan.wp], dx = wp.x-caravan.x, dz = wp.z-caravan.z, d = Math.hypot(dx,dz);
+      if (d < 3) caravan.wp = (caravan.wp+1)%CARAVAN_WP.length;
+      else { caravan.yaw = Math.atan2(dx,dz); caravan.x += (dx/d)*7.2*dt; caravan.z += (dz/d)*7.2*dt; }
       caravan.meshes.forEach((cm, i) => {
-        const ox = caravan.x - Math.sin(caravan.yaw) * i * 5.2, oz = caravan.z - Math.cos(caravan.yaw) * i * 5.2;
-        cm.position.set(ox, terrainHeight(ox, oz), oz); cm.rotation.y = caravan.yaw;
+        const ox = caravan.x - Math.sin(caravan.yaw)*i*5.2, oz = caravan.z - Math.cos(caravan.yaw)*i*5.2;
+        cm.position.set(ox, terrainHeight(ox,oz), oz); cm.rotation.y = caravan.yaw;
       });
-    } else { caravan.respawn -= dt; if (caravan.respawn <= 0) { caravan.alive = true; caravan.hp = caravan.maxHp; caravan.meshes.forEach(c=>c.visible=true); } }
+    } else { caravan.respawn -= dt; if(caravan.respawn<=0){ caravan.alive=true; caravan.hp=caravan.maxHp; caravan.meshes.forEach(c=>c.visible=true); } }
 
-    // Title screen dramatic 3D orbit over port & oasis!
     if (gameMode === 'title') {
-      const ang = worldT * 0.14;
-      camera.position.set(Math.sin(ang)*54 - 14, 24, Math.cos(ang)*54);
-      camera.lookAt(0, 3, 0);
+      const a = worldT * 0.14;
+      camera.position.set(Math.sin(a)*54 - 22, 20, Math.cos(a)*54);
+      camera.lookAt(-38, 3, 0);
       return;
     }
     if (gameMode !== 'playing') return;
 
-    // Camera-relative movement!
+    // Movement
     let ix = joy.x, iy = joy.y;
     if (keys['a'] || keys['arrowleft']) ix -= 1;
     if (keys['d'] || keys['arrowright']) ix += 1;
     if (keys['w'] || keys['arrowup']) iy -= 1;
     if (keys['s'] || keys['arrowdown']) iy += 1;
-    if (keys['q']) camYaw += dt * 1.8;
-    const len = Math.hypot(ix, iy);
-    if (len > 1) { ix /= len; iy /= len; }
+    if (keys['q']) camYaw += dt * 1.9;
+    if (keys['z']) camYaw -= dt * 1.9;
+    const len = Math.hypot(ix, iy); if (len > 1) { ix/=len; iy/=len; }
 
     const sprinting = (keys['shift'] || sprintTouch) && len > 0.1 && player.stamina > 2;
     player.stamina = sprinting ? Math.max(0, player.stamina - dt*24) : Math.min(100, player.stamina + dt*20);
 
-    const forwardX = -Math.sin(camYaw), forwardZ = -Math.cos(camYaw);
-    const rightX = Math.cos(camYaw), rightZ = -Math.sin(camYaw);
-    const mx = forwardX * (-iy) + rightX * ix;
-    const mz = forwardZ * (-iy) + rightZ * ix;
-
-    const baseSpd = player.mount ? player.mount.speed : 15.5;
-    const spd = baseSpd * (sprinting ? 1.42 : 1);
-    player.vx = mx * spd; player.vz = mz * spd;
+    const fX = -Math.sin(camYaw), fZ = -Math.cos(camYaw), rX = Math.cos(camYaw), rZ = -Math.sin(camYaw);
+    const mx = fX*(-iy) + rX*ix, mz = fZ*(-iy) + rZ*ix;
+    const spd = (player.mount ? player.mount.speed : 16) * (sprinting ? 1.42 : 1);
+    player.vx = mx*spd; player.vz = mz*spd;
 
     if (len > 0.08) {
-      const targetYaw = Math.atan2(mx, mz);
-      let diff = targetYaw - player.yaw;
-      while (diff > Math.PI) diff -= Math.PI*2; while (diff < -Math.PI) diff += Math.PI*2;
-      player.yaw += diff * Math.min(1, dt * 10);
-      player.walkPhase += dt * (player.mount ? 12 : 10) * (sprinting ? 1.25 : 1);
-      sfxStep(player.mount ? player.mount.type : 'foot');
+      const ty = Math.atan2(mx, mz);
+      let df = ty - player.yaw; while(df>Math.PI) df-=Math.PI*2; while(df<-Math.PI) df+=Math.PI*2;
+      player.yaw += df * Math.min(1, dt*10);
+      player.walkPhase += dt*(player.mount?12:10)*(sprinting?1.25:1);
+      sfxStep(player.mount?player.mount.type:'foot');
     }
 
-    player.x += player.vx * dt; player.z += player.vz * dt;
-    const isBoat = player.mount && player.mount.type === 'boat';
-    resolveCollisions(player, isBoat ? 3.0 : player.mount ? 2.2 : 1.3, isBoat);
-    const py = isBoat ? SEA_Y + 0.15 : groundY(player.x, player.z);
+    player.x += player.vx*dt; player.z += player.vz*dt;
+    // Jump gravity!
+    if (!player.onGround) {
+      player.vy -= 28 * dt; player.yOff += player.vy * dt;
+      if (player.yOff <= 0) { player.yOff = 0; player.vy = 0; player.onGround = true; spawnBurst(player.x, groundY(player.x,player.z)+0.3, player.z, 0xe8c98e, 5, 5); }
+    }
+
+    const isBoat = player.mount && player.mount.type==='boat';
+    resolveCollisions(player, isBoat?3.0:player.mount?2.2:1.3, isBoat);
+    const py = (isBoat ? SEA_Y+0.15 : groundY(player.x,player.z)) + player.yOff;
 
     if (player.mount) {
-      player.mount.x = player.x; player.mount.z = player.z; player.mount.yaw = player.yaw;
-      player.mount.mesh.position.set(player.x, py, player.z);
-      player.mount.mesh.rotation.y = player.yaw;
+      player.mount.x=player.x; player.mount.z=player.z; player.mount.yaw=player.yaw;
+      player.mount.mesh.position.set(player.x, py, player.z); player.mount.mesh.rotation.y = player.yaw;
       if (player.mount.mesh.userData.legs) {
         const lg = player.mount.mesh.userData.legs;
         lg[0].rotation.x = Math.sin(player.walkPhase)*0.5*(len>0.1?1:0);
         lg[1].rotation.x = -lg[0].rotation.x; lg[2].rotation.x = -lg[0].rotation.x; lg[3].rotation.x = lg[0].rotation.x;
       }
-      player.mesh.position.set(player.x, py + (isBoat?0.8:player.mount.type==='camel'?2.4:1.9), player.z);
+      player.mesh.position.set(player.x, py+(isBoat?0.8:player.mount.type==='camel'?2.4:1.9), player.z);
     } else {
       player.mesh.position.set(player.x, py, player.z);
       const u = player.mesh.userData;
-      u.legL.rotation.x = Math.sin(player.walkPhase)*0.55*(len>0.1?1:0);
-      u.legR.rotation.x = -u.legL.rotation.x;
+      u.legL.rotation.x = Math.sin(player.walkPhase)*0.55*(len>0.1?1:0); u.legR.rotation.x = -u.legL.rotation.x;
     }
     player.mesh.rotation.y = player.yaw;
 
-    // Sword animation
-    if (player.swordCd > 0) player.swordCd -= dt;
-    if (player.bowCd > 0) player.bowCd -= dt;
-    if (player.hurtFlash > 0) player.hurtFlash -= dt;
-    if (player.swordAnim > 0) {
-      player.swordAnim -= dt;
-      const t = 1 - player.swordAnim / 0.24;
-      player.mesh.userData.swordArm.rotation.y = -1.6 + t * 3.2;
-      slashArc.position.set(player.x, py + 2.0, player.z);
-      slashArc.rotation.z = -player.yaw - 1.2 + t * 0.5;
-      slashArc.material.opacity = (1 - t) * 0.9;
+    if (player.swordCd>0) player.swordCd-=dt;
+    if (player.bowCd>0) player.bowCd-=dt;
+    if (player.hurtFlash>0) player.hurtFlash-=dt;
+    if (player.swordAnim>0) {
+      player.swordAnim-=dt; const t = 1 - player.swordAnim/0.24;
+      player.mesh.userData.swordArm.rotation.y = -1.6 + t*3.2;
+      slashArc.position.set(player.x, py+2.0, player.z); slashArc.rotation.z = -player.yaw - 1.2 + t*0.5; slashArc.material.opacity = (1-t)*0.92;
     } else { player.mesh.userData.swordArm.rotation.y = 0; slashArc.material.opacity = 0; }
 
-    // Oasis Well heals!
-    if (Math.hypot(player.x - WELL.x, player.z - WELL.z) < 11 && player.hp < player.maxHp) {
-      player.hp = Math.min(player.maxHp, player.hp + dt * 22);
+    // Waypoint reached?
+    if (waypoint && Math.hypot(player.x-waypoint.x, player.z-waypoint.z) < 7) {
+      waypoint = null; wpBeacon.visible = false; sfxCoin(); toast('وصلت إلى علامة GPS! 📍', 2.2);
     }
+    if (Math.hypot(player.x-WELL.x, player.z-WELL.z)<11 && player.hp<player.maxHp) player.hp = Math.min(player.maxHp, player.hp+dt*20);
 
-    // Wanted evade logic
+    // Wanted evade
     if (player.wanted > 0) {
       const far = npcs.every(n => (n.role!=='guard'&&n.role!=='cavalry') || Math.hypot(n.x-player.x, n.z-player.z) > 36);
-      if (far || isBoat) {
-        player.evadeTimer -= dt * (isBoat ? 1.8 : 1.0);
-        if (player.evadeTimer <= 0) {
-          player.wanted = 0; player.wantedHeat = 0;
-          for (let i = npcs.length - 1; i >= 0; i--) {
-            if (npcs[i].role==='guard'||npcs[i].role==='cavalry') { scene.remove(npcs[i].mesh); if (npcs[i].horse) scene.remove(npcs[i].horse); npcs.splice(i,1); }
-          }
-          toast('هربت من فرسان الثأر وهدأت القبيلة! ✨', 3);
-        }
-      } else player.evadeTimer = 11;
+      if (far || isBoat) { player.evadeTimer -= dt*(isBoat?1.8:1.0); if(player.evadeTimer<=0){ clearWanted(); toast('هربت من فرسان الثأر وهدأت القبيلة! ✨', 3); } }
+      else player.evadeTimer = 11;
     }
 
-    // Update NPCs
-    for (let i = npcs.length - 1; i >= 0; i--) {
-      const n = npcs[i]; if (n.atkCd > 0) n.atkCd -= dt;
-      const dx = player.x - n.x, dz = player.z - n.z, d = Math.hypot(dx, dz);
-      if ((n.role==='guard'||n.role==='cavalry') && player.wanted > 0) {
-        n.yaw = Math.atan2(dx, dz);
-        if (d > 3.5) { n.x += (dx/d)*n.speed*dt; n.z += (dz/d)*n.speed*dt; n.walkPhase += dt*10; }
-        else if (n.atkCd <= 0) { n.atkCd = 1.0; damagePlayer(n.mounted?14:9); }
-      } else if (n.role === 'raider' && d < 28) {
-        n.yaw = Math.atan2(dx, dz);
-        if (d > 3.4) { n.x += (dx/d)*n.speed*dt; n.z += (dz/d)*n.speed*dt; n.walkPhase += dt*9; }
-        else if (n.atkCd <= 0) { n.atkCd = 1.1; damagePlayer(10); }
-      } else if (n.state === 'flee') {
-        n.yaw = Math.atan2(-dx, -dz); n.x -= (dx/(d||1))*10*dt; n.z -= (dz/(d||1))*10*dt; n.walkPhase += dt*11;
+    // NPCs
+    for (let i = npcs.length-1; i>=0; i--) {
+      const n = npcs[i]; if (n.atkCd>0) n.atkCd-=dt;
+      const dx=player.x-n.x, dz=player.z-n.z, d=Math.hypot(dx,dz);
+      if ((n.role==='guard'||n.role==='cavalry') && player.wanted>0) {
+        n.yaw=Math.atan2(dx,dz); if(d>3.5){n.x+=(dx/d)*n.speed*dt;n.z+=(dz/d)*n.speed*dt;n.walkPhase+=dt*10;} else if(n.atkCd<=0){n.atkCd=1;damagePlayer(n.mounted?14:9);}
+      } else if (n.role==='raider' && d<28) {
+        n.yaw=Math.atan2(dx,dz); if(d>3.4){n.x+=(dx/d)*n.speed*dt;n.z+=(dz/d)*n.speed*dt;n.walkPhase+=dt*9;} else if(n.atkCd<=0){n.atkCd=1.1;damagePlayer(10);}
+      } else if (n.state==='flee') {
+        n.yaw=Math.atan2(-dx,-dz); n.x-=(dx/(d||1))*10*dt; n.z-=(dz/(d||1))*10*dt; n.walkPhase+=dt*11;
       } else {
-        n.timer -= dt; if (n.timer <= 0) { n.timer = 2 + Math.random()*3; n.yaw = Math.atan2(n.homeX-n.x+(Math.random()-0.5)*14, n.homeZ-n.z+(Math.random()-0.5)*14); }
-        n.x += Math.sin(n.yaw)*2.5*dt; n.z += Math.cos(n.yaw)*2.5*dt; n.walkPhase += dt*4;
+        n.timer-=dt; if(n.timer<=0){n.timer=2+Math.random()*3; n.yaw=Math.atan2(n.homeX-n.x+(Math.random()-0.5)*14,n.homeZ-n.z+(Math.random()-0.5)*14);}
+        n.x+=Math.sin(n.yaw)*2.4*dt; n.z+=Math.cos(n.yaw)*2.4*dt; n.walkPhase+=dt*4;
       }
-      resolveCollisions(n, n.mounted?2.0:1.2, false);
-      const ny = groundY(n.x, n.z);
-      if (n.horse) { n.horse.position.set(n.x, ny, n.z); n.horse.rotation.y = n.yaw; n.mesh.position.set(n.x, ny+1.9, n.z); }
-      else { n.mesh.position.set(n.x, ny, n.z); }
+      resolveCollisions(n, n.mounted?2:1.2, false);
+      const ny = groundY(n.x,n.z);
+      if (n.horse) { n.horse.position.set(n.x,ny,n.z); n.horse.rotation.y=n.yaw; n.mesh.position.set(n.x,ny+1.9,n.z); }
+      else n.mesh.position.set(n.x,ny,n.z);
       n.mesh.rotation.y = n.yaw;
     }
 
-    // Arrows
-    for (let i = arrows.length - 1; i >= 0; i--) {
-      const a = arrows[i]; a.x += a.vx*dt; a.z += a.vz*dt; a.life -= dt; a.m.position.set(a.x, a.y, a.z);
-      let gone = a.life <= 0;
-      if (!gone && a.player) {
-        for (let j = npcs.length - 1; j >= 0; j--) {
-          if (Math.hypot(npcs[j].x - a.x, npcs[j].z - a.z) < 2.2) { hitNpc(j, 35); gone = true; break; }
-        }
-        if (!gone && caravan.alive && Math.hypot(caravan.x - a.x, caravan.z - a.z) < 3.8) {
-          caravan.hp -= 30; sfxHit(); raiseWanted(0.8); if (caravan.hp <= 0) lootCaravan(); gone = true;
-        }
+    // Arrows / Coins / Particles
+    for (let i=arrows.length-1; i>=0; i--) {
+      const a=arrows[i]; a.x+=a.vx*dt; a.z+=a.vz*dt; a.life-=dt; a.m.position.set(a.x,a.y,a.z);
+      let gone = a.life<=0;
+      if (!gone) {
+        for (let j=npcs.length-1; j>=0; j--) if(Math.hypot(npcs[j].x-a.x,npcs[j].z-a.z)<2.3){ hitNpc(j,a.dmg); gone=true; break; }
+        if(!gone && caravan.alive && Math.hypot(caravan.x-a.x,caravan.z-a.z)<3.8){ caravan.hp-=a.dmg; sfxHit(); raiseWanted(0.8); if(caravan.hp<=0) lootCaravan(); gone=true; }
       }
-      if (gone) { scene.remove(a.m); arrows.splice(i, 1); }
+      if(gone){ scene.remove(a.m); arrows.splice(i,1); }
     }
-
-    // Coins
-    for (let i = coins.length - 1; i >= 0; i--) {
-      const c = coins[i]; c.life -= dt; c.m.rotation.x += dt * 3;
-      if (Math.hypot(c.x - player.x, c.z - player.z) < 4.5) {
-        player.dinars += c.val; sfxCoin(); haptic(20); toast(`+${c.val} دينار`, 1.2);
-        scene.remove(c.m); coins.splice(i, 1); continue;
-      }
-      if (c.life <= 0) { scene.remove(c.m); coins.splice(i, 1); }
+    for (let i=coins.length-1; i>=0; i--) {
+      const c=coins[i]; c.life-=dt; c.m.rotation.x+=dt*3;
+      if(Math.hypot(c.x-player.x,c.z-player.z)<4.5){ player.dinars+=c.val; sfxCoin(); haptic(20); toast(`+${c.val} دينار`,1.2); scene.remove(c.m); coins.splice(i,1); continue; }
+      if(c.life<=0){ scene.remove(c.m); coins.splice(i,1); }
     }
-
-    // Particles
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i]; p.life -= dt; p.vy -= 18 * dt;
-      p.m.position.x += p.vx*dt; p.m.position.y += p.vy*dt; p.m.position.z += p.vz*dt;
-      p.m.scale.setScalar(Math.max(0.01, p.life / 0.5));
-      if (p.life <= 0) { scene.remove(p.m); particles.splice(i, 1); }
+    for (let i=particles.length-1; i>=0; i--) {
+      const p=particles[i]; p.life-=dt; p.vy-=18*dt;
+      p.m.position.x+=p.vx*dt; p.m.position.y+=p.vy*dt; p.m.position.z+=p.vz*dt;
+      p.m.scale.setScalar(Math.max(0.01,p.life/0.5));
+      if(p.life<=0){ scene.remove(p.m); particles.splice(i,1); }
     }
 
     // Missions
-    starterBeacons.forEach((b, idx) => { b.visible = !activeMission; b.rotation.y += dt * 1.4; });
-    if (!activeMission && starterCd <= 0) {
-      for (const s of MISSION_STARTERS) {
-        if (Math.hypot(player.x - s.x, player.z - s.z) < 5.5) { startMission(s.type); break; }
-      }
+    starterBeacons.forEach(b => { b.visible = !activeMission; b.rotation.y += dt*1.4; });
+    wpBeacon.rotation.y += dt * 1.8;
+    if (!activeMission && starterCd<=0) {
+      for (const s of MISSION_STARTERS) if(Math.hypot(player.x-s.x,player.z-s.z)<5.5){ startMission(s.type); break; }
     } else if (activeMission) {
       activeMission.timer -= dt;
-      if (activeMission.timer <= 0) { toast('انتهى الوقت! جرّب مرة أخرى.', 2.8); activeMission = null; activeBeacon.visible = false; starterCd = 3; }
-      else if (activeMission.type === 'race') {
-        const cp = RACE_PTS[activeMission.step];
-        activeBeacon.visible = true; activeBeacon.position.set(cp.x, groundY(cp.x,cp.z), cp.z);
-        if (Math.hypot(player.x - cp.x, player.z - cp.z) < 7.5) {
-          activeMission.step++; sfxCoin(); haptic(28);
-          if (activeMission.step >= RACE_PTS.length) completeMission('فزت في سباق الطور! +250 دينار', 250, 80);
-          else activeMission.desc = `المشعل ${activeMission.step+1} / ${RACE_PTS.length}`;
-        }
-      } else if (activeMission.type === 'treasure') {
-        const tx = activeMission.step===0?CAVE.x-6:PIER.xMax-4, tz = activeMission.step===0?CAVE.z:0;
-        activeBeacon.visible = true; activeBeacon.position.set(tx, groundY(tx,tz), tz);
-        if (Math.hypot(player.x - tx, player.z - tz) < 7.5) {
-          if (activeMission.step === 0) { activeMission.step = 1; player.hasTreasure = true; activeMission.desc = 'أعد الكنز إلى رصيف الميناء غرباً!'; raiseWanted(2); sfxCoin(); toast('أخذت كنز اللؤلؤ! اهرب للميناء!', 3); }
-          else { player.hasTreasure = false; completeMission('وصل الكنز لميناء الطور! +320 دينار', 320, 100); }
-        }
-      } else {
-        activeBeacon.visible = caravan.alive;
-        if (caravan.alive) activeBeacon.position.set(caravan.x, groundY(caravan.x,caravan.z), caravan.z);
-      }
+      if (activeMission.timer<=0){ toast('انتهى الوقت! جرّب مرة أخرى.',2.8); activeMission=null; activeBeacon.visible=false; starterCd=3; }
+      else if (activeMission.type==='race') {
+        const cp=RACE_PTS[activeMission.step]; activeBeacon.visible=true; activeBeacon.position.set(cp.x,groundY(cp.x,cp.z),cp.z);
+        if(Math.hypot(player.x-cp.x,player.z-cp.z)<7.5){ activeMission.step++; sfxCoin(); haptic(28); if(activeMission.step>=RACE_PTS.length) completeMission('فزت في سباق الطور! +250 دينار',250,80); else activeMission.desc=`المشعل ${activeMission.step+1} / ${RACE_PTS.length}`; }
+      } else if (activeMission.type==='treasure') {
+        const tx=activeMission.step===0?CAVE.x-6:PIER.xMax-4, tz=activeMission.step===0?CAVE.z:0;
+        activeBeacon.visible=true; activeBeacon.position.set(tx,groundY(tx,tz),tz);
+        if(Math.hypot(player.x-tx,player.z-tz)<7.5){ if(activeMission.step===0){ activeMission.step=1; player.hasTreasure=true; activeMission.desc='أعد الكنز إلى رصيف الميناء غرباً!'; raiseWanted(2); sfxCoin(); toast('أخذت الكنز! اهرب للميناء!',3);} else { player.hasTreasure=false; completeMission('وصل الكنز! +320 دينار',320,100); } }
+      } else { activeBeacon.visible=caravan.alive; if(caravan.alive) activeBeacon.position.set(caravan.x,groundY(caravan.x,caravan.z),caravan.z); }
     }
 
-    // Smooth third-person GTA camera
-    const targetDist = isBoat ? 22 : player.mount ? 17.5 : 13.8;
-    camDist += (targetDist - camDist) * Math.min(1, dt * 5);
-    let sx = 0, sy = 0; if (shakeT > 0) { sx = (Math.random()-0.5)*0.7; sy = (Math.random()-0.5)*0.5; }
-    const cx = player.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist + sx;
-    const cz = player.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-    const cy = Math.max(groundY(cx, cz) + 2.2, py + 3.0 + Math.sin(camPitch) * camDist) + sy;
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
-    camera.lookAt(player.x, py + 2.6, player.z);
+    // Camera (3P Close, 3P Wide, or 1P First-Person!)
+    if (camMode === 2) {
+      camera.position.set(player.x, py + (player.mount?4.2:2.95), player.z);
+      const lx = camera.position.x - Math.sin(camYaw)*Math.cos(camPitch-0.25)*12;
+      const ly = camera.position.y - Math.sin(camPitch-0.25)*12;
+      const lz = camera.position.z - Math.cos(camYaw)*Math.cos(camPitch-0.25)*12;
+      camera.lookAt(lx, ly, lz);
+    } else {
+      const baseD = camMode === 1 ? 23 : (isBoat ? 22 : player.mount ? 17.5 : 13.8);
+      camDist += (baseD - camDist) * Math.min(1, dt*5);
+      let sx=0, sy=0; if(shakeT>0){ sx=(Math.random()-0.5)*0.7; sy=(Math.random()-0.5)*0.5; }
+      const cx = player.x + Math.sin(camYaw)*Math.cos(camPitch)*camDist + sx;
+      const cz = player.z + Math.cos(camYaw)*Math.cos(camPitch)*camDist;
+      const cy = Math.max(groundY(cx,cz)+2.2, py+3.0+Math.sin(camPitch)*camDist) + sy;
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt*10));
+      camera.lookAt(player.x, py+2.6, player.z);
+    }
 
     updateHud();
     drawMinimap();
   }
 
-  // === HUD & MINIMAP ===
-  const hpBar = document.getElementById('hpBar'), stBar = document.getElementById('stBar');
-  const dinarsEl = document.getElementById('dinarsEl'), respectEl = document.getElementById('respectEl');
-  const zoneTag = document.getElementById('zoneTag'), mountBadge = document.getElementById('mountBadge');
-  const btnMount = document.getElementById('btnMount'), mountIco = document.getElementById('mountIco'), mountLbl = document.getElementById('mountLbl');
-  const pips = [1,2,3,4,5].map(i => document.getElementById('w'+i));
-  const missionBox = document.getElementById('missionBox'), mTitle = document.getElementById('missionTitle'), mDesc = document.getElementById('missionDesc'), mTimer = document.getElementById('missionTimer');
-  const mctx = document.getElementById('minimapCanvas').getContext('2d');
+  // === HUD, MINIMAP & FULL INTERACTIVE MAP ===
+  const hpBar=document.getElementById('hpBar'), stBar=document.getElementById('stBar');
+  const dinarsEl=document.getElementById('dinarsEl'), respectEl=document.getElementById('respectEl');
+  const zoneTag=document.getElementById('zoneTag'), mountBadge=document.getElementById('mountBadge'), wpBadge=document.getElementById('wpBadge');
+  const btnMount=document.getElementById('btnMount'), mountIco=document.getElementById('mountIco'), mountLbl=document.getElementById('mountLbl');
+  const btnInteract=document.getElementById('btnInteract'), interIco=document.getElementById('interIco'), interLbl=document.getElementById('interLbl');
+  const pips=[1,2,3,4,5].map(i=>document.getElementById('w'+i));
+  const missionBox=document.getElementById('missionBox'), mTitle=document.getElementById('missionTitle'), mDesc=document.getElementById('missionDesc'), mTimer=document.getElementById('missionTimer');
+  const mctx=document.getElementById('minimapCanvas').getContext('2d');
+  const fctx=document.getElementById('fullMapCanvas').getContext('2d');
 
-  function zoneName(x, z) {
-    if (x < shoreX(z)) return 'البحر الأحمر';
-    if (x < -25) return 'ميناء الطور';
-    if (z < -42) return 'القبيلة الشمالية';
-    if (z > 42) return 'القبيلة الجنوبية';
-    if (x > 105) return 'مغارة سيناء';
-    if (x > 65) return 'سفوح الجبال';
-    if (Math.hypot(x-WELL.x, z-WELL.z) < 22) return 'واحة النخيل';
-    return 'سوق الطور';
-  }
-  function updateHud() {
+  function zoneName(x,z){ if(x<shoreX(z)) return 'البحر الأحمر'; if(x<-25) return 'ميناء الطور'; if(z<-42) return 'القبيلة الشمالية'; if(z>42) return 'القبيلة الجنوبية'; if(x>105) return 'مغارة سيناء'; if(x>65) return 'سفوح الجبال'; if(Math.hypot(x-WELL.x,z-WELL.z)<22) return 'واحة النخيل'; return 'سوق الطور'; }
+
+  function updateHud(){
     hpBar.style.width = `${(player.hp/player.maxHp)*100}%`;
     stBar.style.width = `${player.stamina}%`;
     dinarsEl.textContent = `🪙 ${player.dinars}`;
     respectEl.textContent = `★ ${player.respect}`;
     zoneTag.textContent = zoneName(player.x, player.z);
-    pips.forEach((p, i) => { p.classList.toggle('active', i < player.wanted); p.classList.toggle('evading', i < player.wanted && player.evadeTimer < 9.5); });
+    pips.forEach((p,i)=>{ p.classList.toggle('active',i<player.wanted); p.classList.toggle('evading',i<player.wanted&&player.evadeTimer<9.5); });
+
     const nm = !player.mount ? nearestMount(11) : null;
-    if (player.mount) {
-      mountBadge.textContent = `تمتطي: ${player.mount.type==='horse'?'فرس':player.mount.type==='camel'?'جمل':'مركب'}`;
-      mountBadge.classList.remove('hidden'); mountIco.textContent = '⬇️'; mountLbl.textContent = 'نزول'; btnMount.classList.remove('highlight');
-    } else if (nm) {
-      mountBadge.classList.add('hidden'); mountIco.textContent = nm.type==='horse'?'🐎':nm.type==='camel'?'🐪':'⛵'; mountLbl.textContent = 'ركوب'; btnMount.classList.add('highlight');
-    } else {
-      mountBadge.classList.add('hidden'); mountIco.textContent = '🐪'; mountLbl.textContent = 'ركوب'; btnMount.classList.remove('highlight');
+    if(player.mount){ mountBadge.textContent=`تمتطي: ${player.mount.type==='horse'?'فرس':player.mount.type==='camel'?'جمل':'مركب'}`; mountBadge.classList.remove('hidden'); mountIco.textContent='⬇️'; mountLbl.textContent='نزول'; btnMount.classList.remove('highlight'); }
+    else if(nm){ mountBadge.classList.add('hidden'); mountIco.textContent=nm.type==='horse'?'🐎':nm.type==='camel'?'🐪':'⛵'; mountLbl.textContent='ركوب'; btnMount.classList.add('highlight'); }
+    else { mountBadge.classList.add('hidden'); mountIco.textContent='🐪'; mountLbl.textContent='ركوب'; btnMount.classList.remove('highlight'); }
+
+    // Contextual Interact button (Market Shop or Oasis Well!)
+    const nearShop = Math.hypot(player.x-SHOP.x, player.z-SHOP.z) < 9.5;
+    const nearWell = Math.hypot(player.x-WELL.x, player.z-WELL.z) < 11;
+    if (nearShop || nearWell) {
+      btnInteract.classList.remove('hidden'); btnInteract.classList.add('shop-hl');
+      interIco.textContent = nearShop ? '🛒' : '💧'; interLbl.textContent = nearShop ? 'متجر' : 'شفاء';
+    } else { btnInteract.classList.add('hidden'); btnInteract.classList.remove('shop-hl'); }
+
+    if (waypoint) {
+      const dm = Math.round(Math.hypot(waypoint.x-player.x, waypoint.z-player.z));
+      wpBadge.textContent = `📍 ${dm} م`; wpBadge.classList.remove('hidden');
+    } else wpBadge.classList.add('hidden');
+
+    if(activeMission){ missionBox.classList.remove('hidden'); mTitle.textContent=activeMission.title; mDesc.textContent=activeMission.desc; mTimer.textContent=`${Math.ceil(activeMission.timer)}s`; }
+    else missionBox.classList.add('hidden');
+  }
+
+  function drawMapBase(c, w, h, toX, toY) {
+    c.fillStyle = '#0c5c75'; c.fillRect(0, 0, w, h);
+    // Land
+    c.fillStyle = '#d4a35d'; c.beginPath();
+    for (let z = -WORLD_HALF_Z; z <= WORLD_HALF_Z; z += 10) {
+      const mx = toX(shoreX(z)), my = toY(z);
+      if (z === -WORLD_HALF_Z) c.moveTo(mx, my); else c.lineTo(mx, my);
     }
-    if (activeMission) {
-      missionBox.classList.remove('hidden'); mTitle.textContent = activeMission.title; mDesc.textContent = activeMission.desc; mTimer.textContent = `${Math.ceil(activeMission.timer)}s`;
-    } else missionBox.classList.add('hidden');
+    c.lineTo(w+20, h+20); c.lineTo(w+20, -20); c.closePath(); c.fill();
+    // Sinai mountains band
+    c.fillStyle = '#8b432b'; c.fillRect(toX(94), 0, w, h);
+    // Pier
+    c.fillStyle = '#5c3317'; c.fillRect(toX(PIER.xMin), toY(PIER.zMin), toX(PIER.xMax)-toX(PIER.xMin), Math.max(4, toY(PIER.zMax)-toY(PIER.zMin)));
+    // Oasis meadow
+    c.fillStyle = 'rgba(65,125,52,0.75)'; c.beginPath(); c.arc(toX(WELL.x), toY(WELL.z), Math.abs(toX(WELL.x+20)-toX(WELL.x)), 0, Math.PI*2); c.fill();
+    // Main dusty road
+    c.strokeStyle = 'rgba(240,210,152,0.7)'; c.lineWidth = Math.max(3, w*0.015);
+    c.beginPath(); c.moveTo(toX(-56), toY(0)); c.lineTo(toX(115), toY(0)); c.stroke();
   }
 
   function drawMinimap() {
-    const r = 50, sc = 0.45;
-    mctx.save(); mctx.clearRect(0, 0, 100, 100);
+    const r = 60, sc = 0.52;
+    const toX = wx => r + (wx - player.x) * sc, toY = wz => r + (wz - player.z) * sc;
+    mctx.save(); mctx.clearRect(0, 0, 120, 120);
     mctx.beginPath(); mctx.arc(r, r, r, 0, Math.PI*2); mctx.clip();
-    mctx.fillStyle = '#0e6d82'; mctx.fillRect(0, 0, 100, 100);
-    // Land
-    mctx.fillStyle = '#d5a463';
-    mctx.beginPath();
-    for (let z = -150; z <= 150; z += 15) {
-      const mx = r + (shoreX(z) - player.x) * sc, my = r + (z - player.z) * sc;
-      if (z === -150) mctx.moveTo(mx, my); else mctx.lineTo(mx, my);
-    }
-    mctx.lineTo(140, 140); mctx.lineTo(140, -40); mctx.closePath(); mctx.fill();
-    // Mountains
-    mctx.fillStyle = '#8a422b';
-    mctx.fillRect(r + (96 - player.x)*sc, 0, 100, 100);
-    // Well
-    mctx.fillStyle = '#38bdf8'; mctx.beginPath(); mctx.arc(r+(WELL.x-player.x)*sc, r+(WELL.z-player.z)*sc, 3, 0, Math.PI*2); mctx.fill();
-    // Caravan
-    if (caravan.alive) { mctx.fillStyle = '#fb923c'; mctx.beginPath(); mctx.arc(r+(caravan.x-player.x)*sc, r+(caravan.z-player.z)*sc, 3.2, 0, Math.PI*2); mctx.fill(); }
-    // Beacons
-    if (!activeMission) MISSION_STARTERS.forEach(s => { mctx.fillStyle = '#facc15'; mctx.beginPath(); mctx.arc(r+(s.x-player.x)*sc, r+(s.z-player.z)*sc, 3.4, 0, Math.PI*2); mctx.fill(); });
-    else if (activeBeacon.visible) { mctx.fillStyle = '#38bdf8'; mctx.beginPath(); mctx.arc(r+(activeBeacon.position.x-player.x)*sc, r+(activeBeacon.position.z-player.z)*sc, 4, 0, Math.PI*2); mctx.fill(); }
-    // Chasers
-    npcs.forEach(n => {
-      if (n.role==='guard'||n.role==='cavalry') {
-        mctx.fillStyle = Math.floor(worldT*8)%2===0?'#ef4444':'#60a5fa';
-        mctx.beginPath(); mctx.arc(r+(n.x-player.x)*sc, r+(n.z-player.z)*sc, 2.8, 0, Math.PI*2); mctx.fill();
-      }
-    });
-    // Player arrow
+    drawMapBase(mctx, 120, 120, toX, toY);
+    mctx.fillStyle = '#38bdf8'; mctx.beginPath(); mctx.arc(toX(WELL.x), toY(WELL.z), 3.4, 0, 6.28); mctx.fill();
+    mctx.fillStyle = '#a855f7'; mctx.beginPath(); mctx.arc(toX(SHOP.x), toY(SHOP.z), 3.2, 0, 6.28); mctx.fill();
+    if(caravan.alive){ mctx.fillStyle='#fb923c'; mctx.beginPath(); mctx.arc(toX(caravan.x),toY(caravan.z),3.6,0,6.28); mctx.fill(); }
+    if(!activeMission) MISSION_STARTERS.forEach(s=>{ mctx.fillStyle='#facc15'; mctx.beginPath(); mctx.arc(toX(s.x),toY(s.z),3.8,0,6.28); mctx.fill(); });
+    else if(activeBeacon.visible){ mctx.fillStyle='#38bdf8'; mctx.beginPath(); mctx.arc(toX(activeBeacon.position.x),toY(activeBeacon.position.z),4.2,0,6.28); mctx.fill(); }
+    if(waypoint){ mctx.fillStyle='#4ade80'; mctx.beginPath(); mctx.arc(toX(waypoint.x),toY(waypoint.z),4.4,0,6.28); mctx.fill(); }
+    npcs.forEach(n=>{ if(n.role==='guard'||n.role==='cavalry'){ mctx.fillStyle=Math.floor(worldT*8)%2===0?'#ef4444':'#60a5fa'; mctx.beginPath(); mctx.arc(toX(n.x),toY(n.z),3.0,0,6.28); mctx.fill(); } });
     mctx.translate(r, r); mctx.rotate(Math.atan2(Math.sin(player.yaw), -Math.cos(player.yaw)));
-    mctx.fillStyle = '#ffffff'; mctx.beginPath(); mctx.moveTo(6,0); mctx.lineTo(-4,-4); mctx.lineTo(-2,0); mctx.lineTo(-4,4); mctx.closePath(); mctx.fill();
+    mctx.fillStyle = '#ffffff'; mctx.beginPath(); mctx.moveTo(7,0); mctx.lineTo(-4.5,-4.5); mctx.lineTo(-2,0); mctx.lineTo(-4.5,4.5); mctx.closePath(); mctx.fill();
     mctx.restore();
   }
 
-  function resize() {
-    const w = window.innerWidth, h = window.innerHeight;
-    camera.aspect = w / h; camera.updateProjectionMatrix();
-    renderer.setSize(w, h, false);
+  function renderFullMap() {
+    const w = fmCanvas.width, h = fmCanvas.height;
+    const toX = wx => ((wx + WORLD_HALF_X) / (WORLD_HALF_X * 2)) * w;
+    const toY = wz => ((wz + WORLD_HALF_Z) / (WORLD_HALF_Z * 2)) * h;
+    drawMapBase(fctx, w, h, toX, toY);
+    // Labels
+    fctx.font = 'bold 18px system-ui'; fctx.textAlign = 'center';
+    fctx.fillStyle = '#e0f2fe'; fctx.fillText('البحر الأحمر', toX(-125), toY(-50));
+    fctx.fillStyle = '#fef3c7'; fctx.fillText('ميناء الطور', toX(-44), toY(32));
+    fctx.fillText('واحة النخيل وبئر الشفاء', toX(14), toY(-30));
+    fctx.fillText('القبيلة الشمالية', toX(40), toY(-84));
+    fctx.fillText('القبيلة الجنوبية', toX(40), toY(84));
+    fctx.fillText('جبال جنوب سيناء', toX(145), toY(50));
+    fctx.fillStyle = '#fde68a'; fctx.fillText('مغارة الكنز', toX(CAVE.x-6), toY(CAVE.z-16));
+    // Mounts
+    mounts.forEach(m => { fctx.font='16px system-ui'; fctx.fillText(m.type==='horse'?'🐎':m.type==='camel'?'🐪':'⛵', toX(m.x), toY(m.z)+5); });
+    // Points
+    fctx.fillStyle = '#38bdf8'; fctx.beginPath(); fctx.arc(toX(WELL.x), toY(WELL.z), 8, 0, 6.28); fctx.fill();
+    fctx.fillStyle = '#a855f7'; fctx.beginPath(); fctx.arc(toX(SHOP.x), toY(SHOP.z), 7, 0, 6.28); fctx.fill();
+    if(caravan.alive){ fctx.fillStyle='#fb923c'; fctx.beginPath(); fctx.arc(toX(caravan.x),toY(caravan.z),8,0,6.28); fctx.fill(); }
+    MISSION_STARTERS.forEach(s=>{ fctx.fillStyle='#facc15'; fctx.beginPath(); fctx.arc(toX(s.x),toY(s.z),8.5,0,6.28); fctx.fill(); });
+    if(waypoint){ fctx.strokeStyle='#4ade80'; fctx.lineWidth=4; fctx.beginPath(); fctx.arc(toX(waypoint.x),toY(waypoint.z),12,0,6.28); fctx.stroke(); fctx.fillStyle='#4ade80'; fctx.beginPath(); fctx.arc(toX(waypoint.x),toY(waypoint.z),5,0,6.28); fctx.fill(); }
+    npcs.forEach(n=>{ if(n.role==='guard'||n.role==='cavalry'){ fctx.fillStyle='#ef4444'; fctx.beginPath(); fctx.arc(toX(n.x),toY(n.z),6,0,6.28); fctx.fill(); } });
+    // Player
+    fctx.save(); fctx.translate(toX(player.x), toY(player.z)); fctx.rotate(Math.atan2(Math.sin(player.yaw),-Math.cos(player.yaw)));
+    fctx.fillStyle = '#ffffff'; fctx.strokeStyle = '#1a110a'; fctx.lineWidth = 2;
+    fctx.beginPath(); fctx.moveTo(11,0); fctx.lineTo(-7,-7); fctx.lineTo(-3,0); fctx.lineTo(-7,7); fctx.closePath(); fctx.fill(); fctx.stroke();
+    fctx.restore();
   }
-  window.addEventListener('resize', resize); resize();
+
+  function resize() { const w=window.innerWidth, h=window.innerHeight; camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h,false); }
+  window.addEventListener('resize', resize); resize(); applyQuality();
 
   function loop(now) {
-    const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000)); lastT = now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastT)/1000)); lastT = now;
     update(dt);
+    renderPlanarReflection();
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }

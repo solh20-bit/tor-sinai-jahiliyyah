@@ -4,4 +4,5 @@ build/
 *.apk
 !releases/TorSinai-Jahiliyyah.apk
 !releases/TorSinai-3D-v2.0.0.apk
+!releases/TorSinai-3D-v3.0.0.apk
 .DS_Store

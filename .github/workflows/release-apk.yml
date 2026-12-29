@@ -16,11 +16,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Upload v2.0.0 3D APK asset
+      - name: Upload v3.0.0 3D APK asset
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view v2.0.0 >/dev/null 2>&1; then
-            gh release create v2.0.0 --title "طور سيناء 3D: فجر الجاهلية — v2.0.0" --notes "الإصدار ثلاثي الأبعاد الكامل!" --latest
+          if ! gh release view v3.0.0 >/dev/null 2>&1; then
+            gh release create v3.0.0 --title "طور سيناء 3D: فجر الجاهلية — v3.0.0" --notes "ترقية رسومية شاملة بكل التقنيات الـ 10 + خريطة تفاعلية كاملة بانتقال سريع وGPS + تحكم كامل!" --latest
           fi
-          gh release upload v2.0.0 releases/TorSinai-3D-v2.0.0.apk --clobber
+          gh release upload v3.0.0 releases/TorSinai-3D-v3.0.0.apk --clobber

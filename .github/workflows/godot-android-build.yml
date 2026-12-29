@@ -1,0 +1,59 @@
+name: Build Godot 4 Android APK
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'godot-project/**'
+      - '.github/workflows/godot-android-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare output directory and debug keystore
+        run: |
+          mkdir -p releases
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=TorSinai,C=EG"
+          fi
+
+      - name: Export Godot 4 Android APK (debug-signed for testing)
+        run: |
+          cd godot-project
+          godot --headless --export-debug "Android" ../releases/TorSinai-Godot4-v4.0.0.apk
+          ls -lh ../releases/TorSinai-Godot4-v4.0.0.apk
+
+      - name: Publish v4.0.0 Godot 4 APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get update -qq && apt-get install -y -qq gh curl >/dev/null 2>&1 || true
+          if command -v gh >/dev/null 2>&1; then
+            if ! gh release view v4.0.0 >/dev/null 2>&1; then
+              gh release create v4.0.0 \
+                --title "طور سيناء 4D (محرك Godot 4) — v4.0.0" \
+                --notes "أول نسخة APK مبنية رسمياً بمحرك الألعاب الحقيقي **Godot 4.3 (Vulkan Mobile)** مع شيدرز PBR للبحر والرمال والنخيل ونظام حركة احترافي وحفظ تلقائي — قاعدة المشروع طويل المدى لمتجر Google Play!" \
+                --latest
+            fi
+            gh release upload v4.0.0 releases/TorSinai-Godot4-v4.0.0.apk --clobber
+          fi
+
+      - name: Upload APK as GitHub Actions Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TorSinai-Godot4-v4.0.0-apk
+          path: releases/TorSinai-Godot4-v4.0.0.apk
